@@ -326,7 +326,7 @@ class MainActivity : ComponentActivity() {
                     onClearCover = { val pkg = uiState.value.selectedGamePkg; PrefsStore.clearGameCover(this, pkg); uiState.update { it.copy(selectedGameProfile = PrefsStore.getGameProfile(this, pkg)) } }
                 )
                 if (showUniverseModal.value) {
-                    val accentColor = if (state.accentPalette == AccentPalette.AUTO) Color(state.activeMode.accentHex) else Color(state.accentPalette.primaryHex)
+                    val accentColor = if (state.accentPalette == AccentPalette.AUTO) Color(state.mode.accentHex) else Color(state.accentPalette.primaryHex)
                     MikaUniverseHubModal(
                         state = state,
                         accent = accentColor,

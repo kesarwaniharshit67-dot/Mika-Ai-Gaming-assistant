@@ -14,7 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -97,7 +100,7 @@ object MikaAiBrain {
         return when {
             t.batteryTempC >= 42.5f -> "Thermal ${"%.1f".format(t.batteryTempC)}C hai — thoda brightness kam karo, warna FPS gir jayenge!"
             t.pingMs in 110..9999 -> "Ping ${t.pingMs}ms spike ho rahi hai — Net Guard ON karke background data block kar lo!"
-            t.availRamMb < 950 -> "Free RAM ${t.availRamMb}MB bachi hai — background apps clean rakho!"
+            t.freeRamMb < 950 -> "Free RAM ${t.freeRamMb}MB bachi hai — background apps clean rakho!"
             else -> "$game smooth chal raha hai (${"%.1f".format(t.batteryTempC)}C). Koi setting change karni ho toh bas bol do!"
         }
     }
@@ -518,7 +521,7 @@ object MikaAiBrain {
                 val arr = JSONObject(body).optJSONArray("content")
                 val txt = arr?.optJSONObject(0)?.optString("text")?.trim().orEmpty()
                 if (txt.isNotBlank()) {
-                    lastWorkingModel = model
+                    activeModelName = model
                     txt to null
                 } else null to "Empty Claude reply"
             } else null to "HTTP $code: ${body.take(80)}"
@@ -540,8 +543,8 @@ object MikaAiBrain {
         }
         val ms = System.currentTimeMillis() - start
         val ok = res.first != null
-        DeveloperDiagnostics.log("TEST:${provider.id}", if (ok) "Connected ($lastWorkingModel)" else (res.second ?: "Failed"), ms, !ok)
-        return if (ok) "OK • ${provider.label} ($lastWorkingModel) • ${ms}ms" else "FAILED (${ms}ms): ${res.second}"
+        DeveloperDiagnostics.log("TEST:${provider.id}", if (ok) "Connected ($activeModelName)" else (res.second ?: "Failed"), ms, !ok)
+        return if (ok) "OK • ${provider.label} ($activeModelName) • ${ms}ms" else "FAILED (${ms}ms): ${res.second}"
     }
 
     fun analyzeCameraPhoto(ctx: Context, bitmap: android.graphics.Bitmap, question: String): String {

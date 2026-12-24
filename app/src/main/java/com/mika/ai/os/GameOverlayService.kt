@@ -440,7 +440,7 @@ class GameOverlayService : Service() {
                 ScreenVisionService.grabLatestFrame()
             }
             val tip = MikaAiBrain.analyzeLiveScreen(
-                context = this@GameOverlayService,
+                ctx = this@GameOverlayService,
                 frame = frame,
                 gameName = currentGameName,
                 telemetry = lastTelemetry

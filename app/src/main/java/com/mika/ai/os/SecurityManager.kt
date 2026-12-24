@@ -75,10 +75,10 @@ object SecurityManager {
 
     fun redactSensitive(text: String): String {
         return text
-            .replace(Regex("AIza[0-9A-Za-z_\-]{20,}"), "[REDACTED_GEMINI_KEY]")
-            .replace(Regex("sk-[0-9A-Za-z_\-]{16,}"), "[REDACTED_API_KEY]")
-            .replace(Regex("gsk_[0-9A-Za-z_\-]{16,}"), "[REDACTED_GROQ_KEY]")
-            .replace(Regex("Bearer\s+[0-9A-Za-z_\-.]{12,}"), "Bearer [REDACTED]")
+            .replace(Regex("""AIza[0-9A-Za-z_\-]{20,}"""), "[REDACTED_GEMINI_KEY]")
+            .replace(Regex("""sk-[0-9A-Za-z_\-]{16,}"""), "[REDACTED_API_KEY]")
+            .replace(Regex("""gsk_[0-9A-Za-z_\-]{16,}"""), "[REDACTED_GROQ_KEY]")
+            .replace(Regex("""Bearer\s+[0-9A-Za-z_\-.]{12,}"""), "Bearer [REDACTED]")
     }
 
     fun auditPermissions(ctx: Context): List<PermissionAuditRow> {
