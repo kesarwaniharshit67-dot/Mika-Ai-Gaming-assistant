@@ -56,6 +56,13 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:mika-core"))
+    implementation(project(":core:security"))
+    implementation(project(":core:device-profiler"))
+    implementation(project(":core:ai-provider"))
+    implementation(project(":core:character-engine"))
+    implementation(project(":feature:floating-overlay"))
+
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")

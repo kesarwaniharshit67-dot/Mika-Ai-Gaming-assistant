@@ -13,4 +13,12 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MikaAI"
-include(":app")
+include(
+    ":app",
+    ":core:mika-core",
+    ":core:security",
+    ":core:device-profiler",
+    ":core:ai-provider",
+    ":core:character-engine",
+    ":feature:floating-overlay"
+)
