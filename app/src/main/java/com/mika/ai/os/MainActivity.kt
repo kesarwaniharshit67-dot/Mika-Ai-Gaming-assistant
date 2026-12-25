@@ -1196,7 +1196,7 @@ private fun MikaAiHomeRoot(
                                                     }
                                                     Column {
                                                         Text(selectedGame?.name ?: "Add a Game", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                        Text("${state.activeMode.title} • ${state.telemetry.refreshRateHz}Hz READY", color = Color(0xFF4ADE80), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                                                        Text("${state.mode.title} • ${state.telemetry.refreshRateHz}Hz READY", color = Color(0xFF4ADE80), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                                 Box(
@@ -1265,11 +1265,11 @@ private fun MikaAiHomeRoot(
                                     // Performance Mode Bar
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         PerformanceMode.entries.forEach { m ->
-                                            val sel = state.activeMode == m
+                                            val sel = state.mode == m
                                             val mc = when (m) {
-                                                PerformanceMode.ECO_COOL -> Color(0xFF4ADE80)
-                                                PerformanceMode.CYBER_SYNC -> Color(0xFF00F0FF)
-                                                PerformanceMode.OVERDRIVE -> Color(0xFFFF3B5C)
+                                                PerformanceMode.ECO -> Color(0xFF4ADE80)
+                                                PerformanceMode.GT_PRO -> Color(0xFF00F0FF)
+                                                PerformanceMode.DIABLO -> Color(0xFFFF3B5C)
                                             }
                                             Box(
                                                 modifier = Modifier
