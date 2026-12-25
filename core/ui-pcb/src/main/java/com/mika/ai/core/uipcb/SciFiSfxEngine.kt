@@ -37,23 +37,27 @@ enum class HapticPattern {
 object SciFiSfxEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile var enabled: Boolean = true
-    @Volatile var volume: Float = 0.7f
+    @Volatile var volume: Float = 0.92f
     @Volatile var hapticsEnabled: Boolean = true
 
     fun synthesizeSweepPcm16(startHz: Double, endHz: Double, durationMs: Int, sampleRate: Int = 22050, gain: Float = 0.7f): ShortArray {
         val totalSamples = ((sampleRate * durationMs) / 1000).coerceAtLeast(1)
         val out = ShortArray(totalSamples)
         var phase = 0.0
+        var phase2 = 0.0
         for (i in 0 until totalSamples) {
             val t = i.toDouble() / totalSamples.toDouble()
             val freq = startHz + (endHz - startHz) * t
             phase += 2.0 * PI * freq / sampleRate
+            phase2 += 2.0 * PI * (freq * 2.0) / sampleRate
             val env = when {
-                t < 0.1 -> t / 0.1
-                t > 0.75 -> (1.0 - t) / 0.25
+                t < 0.06 -> t / 0.06
+                t > 0.72 -> (1.0 - t) / 0.28
                 else -> 1.0
             }.coerceIn(0.0, 1.0)
-            val sample = (sin(phase) * env * gain.coerceIn(0f, 1f) * Short.MAX_VALUE * 0.55).toInt()
+            val clickTransient = if (t < 0.08) (1.0 - t / 0.08) * 0.28 * sin(phase2 * 1.5) else 0.0
+            val wave = sin(phase) * 0.72 + sin(phase2) * 0.28 + clickTransient
+            val sample = (wave * env * gain.coerceIn(0f, 1f) * Short.MAX_VALUE * 0.82).toInt()
             out[i] = sample.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         return out
@@ -73,7 +77,7 @@ object SciFiSfxEngine {
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setUsage(AudioAttributes.USAGE_GAME)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     )

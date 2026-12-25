@@ -99,6 +99,7 @@ import com.mika.ai.core.character.FilamentMika3DView
 import com.mika.ai.core.character.FilamentModelStore
 import com.mika.ai.core.uipcb.MechaIconType
 import com.mika.ai.core.uipcb.MechaVectorIcon
+import com.mika.ai.core.uipcb.HapticPattern
 import com.mika.ai.core.uipcb.SciFiSfx
 import com.mika.ai.core.uipcb.SciFiSfxEngine
 import java.io.File
@@ -805,6 +806,8 @@ private fun MikaAiHomeRoot(
 ) {
     val ctx = LocalContext.current
     var showSfxLab by remember { mutableStateOf(false) }
+    var deckTab by remember { mutableIntStateOf(0) }
+    var sfxOn by remember { mutableStateOf(SciFiSfxEngine.enabled) }
     val accent = Color(state.resolvedAccentHex())
     val glow = Color(state.resolvedGlowHex())
     val selectedGame = state.games.firstOrNull { it.packageName == state.selectedGamePkg } ?: state.games.firstOrNull()
@@ -823,463 +826,677 @@ private fun MikaAiHomeRoot(
             lowPowerFreeze = state.telemetry.thermalSeverity >= 2
         )
 
+        // === MIKA AI v3.2 FLAGSHIP DEMO-STYLE CYBER-IDOL STUDIO LAYOUT ===
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF060814), Color(0xFF0B0F26), Color(0xFF120B24))
+                    )
+                )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
-            // === TOP HEADER BAR (MIKA AI v1.0 + SOC AUTO-OPT + LIVE GAUGES) ===
+            // === SLEEK FLOATING TOP HUD BAR ===
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                        contentDescription = null,
-                        modifier = Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).border(1.2.dp, accent, RoundedCornerShape(9.dp))
-                    )
-                    Spacer(Modifier.width(7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFEC4899), Color(0xFF06B6D4))))
+                            .padding(1.5.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(9.dp))
+                        )
+                    }
                     Column {
-                        Text("${state.aiName.uppercase()} AI v3.1 • VROID 3D", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text("57 MORPHS • 83 PHYSICS • NEURAL VOICE • ${state.hardwareProfile.tierLabel}", color = Color(0xFF00F0FF), fontSize = 7.5.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${state.aiName.uppercase()} AI", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Brush.horizontalGradient(listOf(Color(0xFFEC4899), Color(0xFF06B6D4))))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                            ) {
+                                Text("v3.2 LIVE", color = Color.White, fontSize = 7.5.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        Text("VROID 3D • 57 MORPHS • NEURAL VOICE • ${state.hardwareProfile.tierLabel}", color = Color(0xFF38BDF8), fontSize = 7.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
+                // Compact Live Telemetry Pills
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    NeonReactorGauge(1f - (state.telemetry.ramUsedPercent / 100f), "RAM", "${state.telemetry.freeRamMb}M", accent, state.themeStyle)
+                    NeonReactorGauge(1f - (state.telemetry.ramUsedPercent / 100f), "RAM", "${state.telemetry.freeRamMb}M", Color(0xFF00F0FF), state.themeStyle)
                     NeonReactorGauge((state.telemetry.batteryTempC - 25f) / 23f, "TEMP", "${"%.1f".format(state.telemetry.batteryTempC)}°C", if (state.telemetry.batteryTempC >= 41f) Color(0xFFFF3B5C) else Color(0xFF4ADE80), state.themeStyle)
                     NeonReactorGauge(state.telemetry.refreshRateHz / 120f, "HZ", "${state.telemetry.refreshRateHz}", Color(0xFF38BDF8), state.themeStyle)
                     NeonReactorGauge((1f - state.telemetry.pingMs / 180f).coerceIn(0.1f, 1f), "PING", "${state.telemetry.pingMs}ms", if (state.telemetry.pingMs > 110) Color(0xFFFF7A18) else Color(0xFF2EE6D6), state.themeStyle)
                 }
 
+                // Quick Action Pills (Every tap has crisp RedMagic cyber SFX!)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFFEC4899).copy(alpha = 0.45f), Color(0xFF06B6D4).copy(alpha = 0.45f))))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFEC4899).copy(alpha = 0.55f), Color(0xFF06B6D4).copy(alpha = 0.55f))))
                             .border(1.dp, Color(0xFF00F0FF), RoundedCornerShape(50))
                             .clickable {
                                 MikaLiveBridge.emotionId.value = "JOY"
                                 MikaLiveBridge.moodLabel.value = "Greeting You"
                                 SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
                                 onSelectPose(Mika3DPose.WAVE)
-                                MikaLiveBridge.voiceTrigger?.invoke("Hi Commander! Main Mika hoon, ab full 3D neural voice ke saath ready hoon!", "greet")
+                                MikaLiveBridge.voiceTrigger?.invoke("Hi Commander! Main Mika hoon, full 3D neural voice ready hai!", "greet")
                             }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
-                        Text(if (MikaLiveBridge.speakingLive.value) "SPEAKING..." else "VOICE HI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        Text(if (MikaLiveBridge.speakingLive.value) "SPEAKING..." else "VOICE HI", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Black)
                     }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (showSfxLab) Color(0xFF06B6D4).copy(alpha = 0.45f) else Color(0xFF0EA5E9).copy(alpha = 0.22f))
-                            .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(50))
-                            .clickable {
-                                SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
-                                showSfxLab = !showSfxLab
-                            }
+                            .background(Color(0xFF7C3AED).copy(alpha = 0.35f))
+                            .border(1.dp, Color(0xFFC084FC), RoundedCornerShape(50))
+                            .clickable { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onOpenUniverse() }
                             .padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) {
-                        Text("SFX LAB", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                    }
+                    ) { Text("UNIVERSE", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Black) }
                     Box(
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF7C3AED).copy(alpha = 0.35f)).border(1.dp, Color(0xFFC084FC), RoundedCornerShape(50)).clickable(onClick = onOpenUniverse).padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MechaVectorIcon(MechaIconType.UNIVERSE_ORB, Color(0xFFC084FC), 11.dp); Text("UNIVERSE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black) } }
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(accent.copy(alpha = 0.24f))
+                            .border(1.dp, accent, RoundedCornerShape(50))
+                            .clickable { SciFiSfxEngine.play(ctx, SciFiSfx.SIDEBAR_SLIDE); onOpenStudio(0) }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) { Text("STUDIO", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Black) }
                     Box(
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.22f)).border(1.dp, accent, RoundedCornerShape(50)).clickable { onOpenStudio(0) }.padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MechaVectorIcon(MechaIconType.STUDIO_CHIP, accent, 11.dp); Text("STUDIO", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) } }
-                    Box(
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50)).clickable(onClick = onOpenAddGame).padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) { Text("+ GAME", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(50))
+                            .clickable { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onOpenAddGame() }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) { Text("+ GAME", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Bold) }
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
-            // === 3-COLUMN CENTER-STAGE LAYOUT: LEFT FEATURES | CENTER 3D MIKA | RIGHT GAME STAGE ===
+            // === 2-ZONE HERO STUDIO STAGE (LEFT 47% FULL-HEIGHT 3D MIKA | RIGHT 53% GLASS COMMAND DECK) ===
             Row(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // LEFT WING: FUTURISTIC PCB FEATURES WITH (?) EXPLAINERS
-                PcbGlassPanel(
-                    modifier = Modifier.weight(0.29f).fillMaxHeight(),
-                    themeStyle = state.themeStyle,
-                    accentColor = accent,
-                    glassOpacity = state.glassOpacity,
-                    radiusDp = 16.dp
+                // === LEFT HERO STAGE: FULL-HEIGHT TRANSPARENT 3D VROID MIKA OVER NEON PEDESTAL ===
+                Box(
+                    modifier = Modifier
+                        .weight(0.47f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF2B1654),
+                                    Color(0xFF10193B),
+                                    Color(0xFF070A18)
+                                )
+                            )
+                        )
+                        .border(
+                            1.2.dp,
+                            Brush.horizontalGradient(listOf(Color(0xFFEC4899).copy(alpha = 0.7f), Color(0xFF00F0FF).copy(alpha = 0.8f))),
+                            RoundedCornerShape(24.dp)
+                        )
                 ) {
+                    // Glowing Holographic Floor Halo behind Mika
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 52.dp)
+                            .fillMaxWidth(0.74f)
+                            .height(42.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(Color(0x6600F0FF), Color(0x44EC4899), Color.Transparent)
+                                )
+                            )
+                            .border(1.dp, Color(0x5500F0FF), CircleShape)
+                    )
+
+                    // Full-Height 3D VRoid Character (Transparent TextureView - Zero Black Box!)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = 44.dp)
+                            .let { if (state.mika3DModeOnDashboard) it else it.clickable { SciFiSfxEngine.play(ctx, SciFiSfx.HEAD_PAT); onTapMika() } }
+                    ) {
+                        if (state.mika3DModeOnDashboard) {
+                            FilamentMika3DView(
+                                outfitId = activeOutfitId,
+                                poseId = state.mika3DPose.id,
+                                emotionId = MikaLiveBridge.emotionId.value,
+                                isSpeaking = MikaLiveBridge.speakingLive.value,
+                                headPatSignal = MikaLiveBridge.headPatSignal.intValue,
+                                spinBounceSignal = MikaLiveBridge.spinBounceSignal.intValue,
+                                modelVersion = filamentModelVersion,
+                                onTapModel = {
+                                    SciFiSfxEngine.play(ctx, SciFiSfx.HEAD_PAT)
+                                    MikaLiveBridge.moodLabel.value = "Loved (Head Pat)"
+                                    onTapMika()
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.mika_avatar),
+                                contentDescription = state.aiName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))
+                            )
+                        }
+                    }
+
+                    // Floating Top-Left Mood + Bond Badge
+                    Row(
+                        modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xBB070B1A))
+                                .border(1.dp, Color(0xFF00F0FF).copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text("${state.aiName.uppercase()} • ${MikaLiveBridge.moodLabel.value}", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x55EC4899))
+                                .border(1.dp, Color(0xFFF472B6), RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text("BOND Lv.${MikaLiveBridge.bondLevel.intValue}", color = Color(0xFFFBCFE8), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+
+                    // Floating Top-Right 3D/2D Mode Switcher
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xBB070B1A))
+                            .border(1.dp, Color(0xFF00F0FF), RoundedCornerShape(50))
+                            .clickable { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onToggleDashboard3D() }
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text(if (state.mika3DModeOnDashboard) "3D 360°" else "2D ART", color = Color(0xFF00F0FF), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    }
+
+                    // Bottom Floating Subtitle + Quick Action Glass Dock
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(7.dp).verticalScroll(rememberScrollState()),
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text("MIKA v3.1 • 57 MORPHS", color = Color(0xFF00F0FF), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("CUTE" to "JOY", "SMILE" to "FUN", "SHOCK" to "SURPRISED").forEach { (lbl, emo) ->
-                                val active = MikaLiveBridge.emotionId.value == emo
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (active) Color(0x4400F0FF) else Color(0x660B1528))
-                                        .border(1.dp, if (active) Color(0xFF00F0FF) else accent.copy(alpha = 0.35f), RoundedCornerShape(7.dp))
-                                        .clickable {
-                                            MikaLiveBridge.emotionId.value = emo
-                                            MikaLiveBridge.moodLabel.value = lbl
-                                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
-                                        }
-                                        .padding(vertical = 5.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(lbl, color = if (active) Color(0xFF00F0FF) else Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("SHY" to "SORROW", "POUT" to "ANGRY", "CALM" to "NEUTRAL").forEach { (lbl, emo) ->
-                                val active = MikaLiveBridge.emotionId.value == emo
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (active) Color(0x44EC4899) else Color(0x660B1528))
-                                        .border(1.dp, if (active) Color(0xFFEC4899) else accent.copy(alpha = 0.35f), RoundedCornerShape(7.dp))
-                                        .clickable {
-                                            MikaLiveBridge.emotionId.value = emo
-                                            MikaLiveBridge.moodLabel.value = lbl
-                                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
-                                        }
-                                        .padding(vertical = 5.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(lbl, color = if (active) Color(0xFFF472B6) else Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0x44EC4899))
-                                    .border(1.dp, Color(0xFFF472B6), RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        MikaLiveBridge.moodLabel.value = "Loved (Head Pat)"
-                                        SciFiSfxEngine.play(ctx, SciFiSfx.HEAD_PAT)
-                                        onTapMika()
-                                    }
-                                    .padding(vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("HEAD PAT", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0x4406B6D4))
-                                    .border(1.dp, Color(0xFF22D3EE), RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        MikaLiveBridge.spinBounceSignal.intValue += 1
-                                        MikaLiveBridge.emotionId.value = "SURPRISED"
-                                        MikaLiveBridge.moodLabel.value = "Spinning!"
-                                        SciFiSfxEngine.play(ctx, SciFiSfx.SPIN_BOUNCE)
-                                        onSelectPose(Mika3DPose.DANCE)
-                                        MikaLiveBridge.voiceTrigger?.invoke("Whoa~ 360 degree spin! Mere hair physics dekho!", "dance")
-                                    }
-                                    .padding(vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("SPIN BOUNCE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
-                            }
-                        }
-                        Text("BOND Lv.${MikaLiveBridge.bondLevel.intValue} • ${MikaLiveBridge.moodLabel.value}", color = Color(0xFFF472B6), fontSize = 7.8.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(2.dp))
-                        Text("PRO MODULES", color = accent, fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        PcbFeatureRowChip("NET GUARD", if (state.netGuardActive) "ACTIVE" else "SAFE OFF", state.netGuardActive, accent, state.themeStyle, onToggleNetGuard) { onPointFeature("LEFT", "net_guard") }
-                        PcbFeatureRowChip("GAMING DND", if (state.dndActive) "SILENT" else "OFF", state.dndActive, accent, state.themeStyle, onToggleDnd) { onPointFeature("LEFT", "dnd") }
-                        PcbFeatureRowChip("PRO AIM", state.crosshairStyle.label, state.crosshairStyle != CrosshairStyle.OFF, accent, state.themeStyle, onCycleCrosshair) { onPointFeature("LEFT", "pro_aim") }
-                        PcbFeatureRowChip("FOOTSTEP", when (state.footstepBoostLevel) { 1 -> "+6 dB"; 2 -> "+12 dB"; else -> "OFF" }, state.footstepBoostLevel > 0, accent, state.themeStyle, onCycleFootstep) { onPointFeature("LEFT", "footstep") }
-                        PcbFeatureRowChip("FPS GRAPH", if (state.liveGraphEnabled) "LIVE ON" else "OFF", state.liveGraphEnabled, accent, state.themeStyle, onToggleLiveGraph) { onPointFeature("LEFT", "live_graph") }
-                        PcbFeatureRowChip("RGB EDGE", if (state.rgbEdgeGlow) "GLOW ON" else "OFF", state.rgbEdgeGlow, accent, state.themeStyle, onToggleRgbEdge) { onPointFeature("LEFT", "rgb_edge") }
-                    }
-                }
-
-                // CENTER STAGE: FULL-BODY 3D 360° MIKA REACTOR CHAMBER
-                PcbGlassPanel(
-                    modifier = Modifier.weight(0.34f).fillMaxHeight(),
-                    themeStyle = state.themeStyle,
-                    accentColor = accent,
-                    glassOpacity = (state.glassOpacity - 0.10f).coerceAtLeast(0.45f),
-                    radiusDp = 22.dp
-                ) {
-                    Column(modifier = Modifier.fillMaxSize().padding(7.dp)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f)
-                                .let { if (state.mika3DModeOnDashboard) it else it.clickable(onClick = onTapMika) }
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xCC070B1C))
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
-                            if (state.mika3DModeOnDashboard) {
-                                FilamentMika3DView(
-                                    outfitId = activeOutfitId,
-                                    poseId = state.mika3DPose.id,
-                                    emotionId = MikaLiveBridge.emotionId.value,
-                                    isSpeaking = MikaLiveBridge.speakingLive.value,
-                                    headPatSignal = MikaLiveBridge.headPatSignal.intValue,
-                                    spinBounceSignal = MikaLiveBridge.spinBounceSignal.intValue,
-                                    modelVersion = filamentModelVersion,
-                                    onTapModel = onTapMika,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(id = R.drawable.mika_avatar),
-                                    contentDescription = state.aiName,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
-                                )
-                            }
-
-                            // Top-left Personality Badge
-                            Box(
-                                modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(50)).background(Color(0xBB040814)).border(1.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(50)).padding(horizontal = 7.dp, vertical = 2.dp)
-                            ) {
-                                Text("${state.aiName.uppercase()} • ${state.mika3DPose.label}", color = Color.White, fontSize = 7.5.sp, fontWeight = FontWeight.Black)
-                            }
-                            // Top-right 3D/2D Toggle
-                            Box(
-                                modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Color(0xBB040814)).border(1.dp, accent, RoundedCornerShape(50)).clickable(onClick = onToggleDashboard3D).padding(horizontal = 7.dp, vertical = 2.dp)
-                            ) {
-                                Text(if (state.mika3DModeOnDashboard) "3D 360°" else "2D ART", color = accent, fontSize = 7.5.sp, fontWeight = FontWeight.Black)
-                            }
-                            // Bottom live dialogue caption
-                            Box(
-                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xCC040814)).padding(horizontal = 7.dp, vertical = 4.dp)
-                            ) {
-                                Text(state.mikaStatusLine, color = Color(0xFFE2E8F0), fontSize = 8.5.sp, lineHeight = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
+                            Text(
+                                state.mikaStatusLine,
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 8.5.sp,
+                                lineHeight = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
-                        Spacer(Modifier.height(4.dp))
-                        // 1-Tap 3D Outfit Switcher (4 Built-in VRoid .GLB Outfits + Custom)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            FilamentModelStore.bundledOutfits.forEach { outfit ->
-                                val sel = activeOutfitId == outfit.id
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (sel) accent.copy(alpha = 0.34f) else Color(0x99060B16))
-                                        .border(1.dp, if (sel) accent else Color.White.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
-                                        .clickable { onSelectOutfit(outfit.id) }
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
-                                ) {
-                                    Text(outfit.label, color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                            if (FilamentModelStore.hasCustomModel(ctx)) {
-                                val sel = activeOutfitId == FilamentModelStore.CUSTOM_OUTFIT_ID
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (sel) Color(0xFF00F0FF).copy(alpha = 0.32f) else Color(0x99060B16))
-                                        .border(1.dp, if (sel) Color(0xFF00F0FF) else Color.White.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
-                                        .clickable { onSelectOutfit(FilamentModelStore.CUSTOM_OUTFIT_ID) }
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
-                                ) {
-                                    Text("CUSTOM", color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        // v3.0 1-Tap Neural Voice, Head-Pat, Spin-Bounce & Facial Expression Bar
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             listOf(
-                                Triple("VOICE HI", "JOY", "greet"),
-                                Triple("HEAD PAT", "FUN", "headpat"),
-                                Triple("SPIN", "SURPRISED", "dance"),
-                                Triple("SHY", "SORROW", "shy"),
-                                Triple("READY", "ANGRY", "combat")
-                            ).forEach { (label, emo, clip) ->
+                                Triple("HEAD PAT", Color(0xFFEC4899), 0),
+                                Triple("SPIN 360°", Color(0xFF06B6D4), 1),
+                                Triple("AI CHAT", Color(0xFF8B5CF6), 2),
+                                Triple("MIC TALK", Color(0xFF10B981), 3)
+                            ).forEach { (label, tint, idx) ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (MikaLiveBridge.emotionId.value == emo) Color(0x5500F0FF) else Color(0x99081226))
-                                        .border(1.dp, if (MikaLiveBridge.emotionId.value == emo) Color(0xFF00F0FF) else accent.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(tint.copy(alpha = 0.28f))
+                                        .border(1.dp, tint.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
                                         .clickable {
-                                            MikaLiveBridge.emotionId.value = emo
-                                            when (label) {
-                                                "HEAD PAT" -> {
-                                                    MikaLiveBridge.headPatSignal.intValue += 1
-                                                    MikaLiveBridge.bondLevel.intValue += 1
+                                            when (idx) {
+                                                0 -> {
+                                                    MikaLiveBridge.moodLabel.value = "Loved (Head Pat)"
                                                     SciFiSfxEngine.play(ctx, SciFiSfx.HEAD_PAT)
                                                     onTapMika()
                                                 }
-                                                "SPIN" -> {
+                                                1 -> {
                                                     MikaLiveBridge.spinBounceSignal.intValue += 1
-                                                    MikaLiveBridge.moodLabel.value = "Spin Bounce"
+                                                    MikaLiveBridge.emotionId.value = "SURPRISED"
+                                                    MikaLiveBridge.moodLabel.value = "360° Spin!"
                                                     SciFiSfxEngine.play(ctx, SciFiSfx.SPIN_BOUNCE)
                                                     onSelectPose(Mika3DPose.DANCE)
-                                                    MikaLiveBridge.voiceTrigger?.invoke("Whoa! 360 spin bounce!", clip)
+                                                    MikaLiveBridge.voiceTrigger?.invoke("Whoa~ 360 spin bounce!", "dance")
                                                 }
-                                                "SHY" -> {
-                                                    MikaLiveBridge.moodLabel.value = "Shy Blush"
-                                                    SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
-                                                    onSelectPose(Mika3DPose.SLEEPY)
-                                                    MikaLiveBridge.voiceTrigger?.invoke("Arey itna mat dekho, sharam aati hai!", clip)
-                                                }
-                                                "READY" -> {
-                                                    MikaLiveBridge.moodLabel.value = "Combat Turbo"
-                                                    SciFiSfxEngine.play(ctx, SciFiSfx.IGNITION)
-                                                    onSelectPose(Mika3DPose.CHEER)
-                                                    MikaLiveBridge.voiceTrigger?.invoke("Turbo mode locked! Chalo match jeette hain!", clip)
+                                                2 -> {
+                                                    SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING)
+                                                    onOpenChat()
                                                 }
                                                 else -> {
-                                                    MikaLiveBridge.moodLabel.value = "Greeting"
-                                                    SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
-                                                    onSelectPose(Mika3DPose.WAVE)
-                                                    MikaLiveBridge.voiceTrigger?.invoke("Hi Commander! Main Mika hoon!", clip)
+                                                    SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING)
+                                                    onStartVoiceInput()
                                                 }
                                             }
                                         }
-                                        .padding(horizontal = 7.dp, vertical = 3.dp)
-                                ) {
-                                    Text(label, color = Color.White, fontSize = 7.6.sp, fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        // Quick 3D Pose Strip directly under Center Mika
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("🪑" to Mika3DPose.SIT, "↩" to Mika3DPose.TURN_BACK, "👋" to Mika3DPose.WAVE, "💃" to Mika3DPose.DANCE, "🧍" to Mika3DPose.STAND).forEach { (ic, p) ->
-                                val sel = state.mika3DPose == p
-                                Box(
-                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (sel) accent.copy(alpha = 0.35f) else Color(0x99060B16)).border(1.dp, if (sel) accent else Color.White.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).clickable { onSelectPose(p) }.padding(vertical = 4.dp),
+                                        .padding(vertical = 6.dp),
                                     contentAlignment = Alignment.Center
-                                ) { Text(ic, fontSize = 11.sp) }
+                                ) {
+                                    Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                }
                             }
                         }
                     }
                 }
 
-                // RIGHT WING: HERO GAME STAGE + COVER WALLPAPER + MODE + QUICK AI ACTIONS
-                Column(
-                    modifier = Modifier.weight(0.37f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                // === RIGHT GLASSMORPHIC COMMAND DECK (CLEAN 4-TAB REDMAGIC / DEMO PANEL) ===
+                Box(
+                    modifier = Modifier
+                        .weight(0.53f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xCC090F22))
+                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                        .padding(10.dp)
                 ) {
-                    PcbGlassPanel(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        themeStyle = state.themeStyle,
-                        accentColor = gameAmbientColor,
-                        glassOpacity = state.glassOpacity,
-                        radiusDp = 18.dp
-                    ) {
-                        val coverPath = state.selectedGameProfile.coverImagePath
-                        val coverBmp = remember(coverPath) {
-                            if (coverPath.isNotBlank() && File(coverPath).exists()) runCatching { BitmapFactory.decodeFile(coverPath)?.asImageBitmap() }.getOrNull() else null
-                        }
-                        if (coverBmp != null) {
-                            Image(bitmap = coverBmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            Box(modifier = Modifier.fillMaxSize().background(Color(0xAA040814)))
-                        }
-                        if (selectedGame == null) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Tap '+ GAME' to add games", color = Color(0xFF94A3B8), fontSize = 11.sp)
-                            }
-                        } else {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(10.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                        val iconBmp = remember(selectedGame.packageName) { selectedIconDrawable?.toBitmap(96, 96)?.asImageBitmap() }
-                                        if (iconBmp != null) {
-                                            Image(bitmap = iconBmp, contentDescription = null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).border(1.2.dp, gameAmbientColor, RoundedCornerShape(11.dp)))
-                                            Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 4-Tab Segmented Switcher
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xAA040712))
+                                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf("GAMES", "MIKA 3D", "VOICE & SFX", "PRO MODS").forEachIndexed { idx, title ->
+                                val active = deckTab == idx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(
+                                            if (active) Brush.horizontalGradient(listOf(Color(0xFF06B6D4).copy(alpha = 0.55f), Color(0xFF8B5CF6).copy(alpha = 0.55f)))
+                                            else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                                        )
+                                        .border(1.dp, if (active) Color(0xFF00F0FF) else Color.Transparent, RoundedCornerShape(9.dp))
+                                        .clickable {
+                                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
+                                            deckTab = idx
                                         }
-                                        Column {
-                                            Text(selectedGame.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${state.selectedGameProfile.mode.title} • ${selectedGame.genreTag}", color = gameAmbientColor, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    Box(
-                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { onOpenStudio(4) }.padding(horizontal = 7.dp, vertical = 4.dp)
-                                    ) { Text("⚙ PRO", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
+                                        .padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(title, color = if (active) Color.White else Color(0xFF94A3B8), fontSize = 8.5.sp, fontWeight = FontWeight.Black, maxLines = 1)
                                 }
+                            }
+                        }
 
-                                LiveThermalSparkline(state.tempHistory, gameAmbientColor, Modifier.fillMaxWidth().height(22.dp))
-
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Tab Content Body
+                        Column(
+                            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            when (deckTab) {
+                                0 -> {
+                                    // === TAB 0: FLAGSHIP GAME LAUNCHER + PERFORMANCE MODE + QUICK TOOLS ===
                                     Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Brush.horizontalGradient(listOf(gameAmbientColor, glow)))
-                                            .clickable { onLaunchGame(selectedGame) }
-                                            .padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(gameAmbientColor.copy(alpha = 0.25f), Color(0xDD0B132B))
+                                                )
+                                            )
+                                            .border(1.dp, gameAmbientColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                                            .padding(12.dp)
                                     ) {
-                                        Text("BOOST & PLAY ▸", color = Color(0xFF040712), fontSize = 10.5.sp, fontWeight = FontWeight.Black)
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    if (selectedIconDrawable != null) {
+                                                        Image(
+                                                            bitmap = selectedIconDrawable.toBitmap(96, 96).asImageBitmap(),
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp))
+                                                        )
+                                                    }
+                                                    Column {
+                                                        Text(selectedGame?.name ?: "Add a Game", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text("${state.activeMode.title} • ${state.telemetry.refreshRateHz}Hz READY", color = Color(0xFF4ADE80), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(9.dp))
+                                                        .background(Color.White.copy(alpha = 0.10f))
+                                                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(9.dp))
+                                                        .clickable { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onOpenStudio(4) }
+                                                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                                                ) { Text("PRO TUNE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black) }
+                                            }
+
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF06B6D4), Color(0xFF8B5CF6))))
+                                                        .clickable {
+                                                            SciFiSfxEngine.play(ctx, SciFiSfx.IGNITION, HapticPattern.IGNITION)
+                                                            selectedGame?.let(onLaunchGame) ?: onOpenAddGame()
+                                                        }
+                                                        .padding(vertical = 11.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text("BOOST & PLAY ▶", color = Color(0xFF040712), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(Color(0xAA081126))
+                                                        .border(1.dp, Color(0xFF00F0FF).copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                                                        .clickable { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onRequestVision() }
+                                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text("VISION", color = Color(0xFF00F0FF), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                                }
+                                            }
+                                        }
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (state.visionActive) Color(0x554ADE80) else Color.White.copy(alpha = 0.10f))
-                                            .border(1.dp, if (state.visionActive) Color(0xFF4ADE80) else accent, RoundedCornerShape(12.dp))
-                                            .clickable(onClick = onRequestVision)
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) { Text("👁", fontSize = 12.sp) }
+
+                                    // Installed Games Carousel
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        state.games.forEach { game ->
+                                            val sel = game.packageName == selectedGame?.packageName
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (sel) Color(0x4400F0FF) else Color(0xAA060B18))
+                                                    .border(1.dp, if (sel) Color(0xFF00F0FF) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
+                                                        onSelectGame(game.packageName)
+                                                    }
+                                                    .padding(horizontal = 11.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(game.name, color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                            }
+                                        }
+                                    }
+
+                                    // Performance Mode Bar
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        PerformanceMode.entries.forEach { m ->
+                                            val sel = state.activeMode == m
+                                            val mc = when (m) {
+                                                PerformanceMode.ECO_COOL -> Color(0xFF4ADE80)
+                                                PerformanceMode.CYBER_SYNC -> Color(0xFF00F0FF)
+                                                PerformanceMode.OVERDRIVE -> Color(0xFFFF3B5C)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (sel) mc.copy(alpha = 0.30f) else Color(0xAA060B18))
+                                                    .border(1.dp, if (sel) mc else Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        SciFiSfxEngine.play(ctx, SciFiSfx.MODE_SHIFT)
+                                                        onSelectMode(m)
+                                                    }
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(m.title, color = if (sel) Color.White else Color(0xFFCBD5E1), fontSize = 8.5.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                            }
+                                        }
+                                    }
+
+                                    // Compact Floating Quick Tools Row
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf(
+                                            Triple("SIDEBAR", if (state.hudActive) "ON" else "OFF", state.hudActive),
+                                            Triple("3D FLOAT", if (state.mika3DOverlayEnabled) "LIVE" else "OFF", state.mika3DOverlayEnabled),
+                                            Triple("MUSIC", "PLAY", false),
+                                            Triple("MEMORY", "${state.memories.size}", false)
+                                        ).forEachIndexed { idx, (lbl, sub, active) ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(11.dp))
+                                                    .background(if (active) Color(0x3300F0FF) else Color(0xAA060B18))
+                                                    .border(1.dp, if (active) Color(0xFF00F0FF) else Color.White.copy(alpha = 0.14f), RoundedCornerShape(11.dp))
+                                                    .clickable {
+                                                        SciFiSfxEngine.play(ctx, if (idx == 0) SciFiSfx.SIDEBAR_SLIDE else SciFiSfx.TOGGLE_CLICK)
+                                                        when (idx) {
+                                                            0 -> onToggleHud()
+                                                            1 -> onToggle3DMika()
+                                                            2 -> onPlayQuickSong()
+                                                            else -> onOpenStudio(3)
+                                                        }
+                                                    }
+                                                    .padding(vertical = 7.dp, horizontal = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text(lbl, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                                    Text(sub, color = if (active) Color(0xFF00F0FF) else Color(0xFF94A3B8), fontSize = 7.5.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                1 -> {
+                                    // === TAB 1: MIKA 3D OUTFITS, 57 FACIAL MORPHS & POSES ===
+                                    Text("3D OUTFIT WARDROBE", color = Color(0xFF00F0FF), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        FilamentModelStore.bundledOutfits.forEach { outfit ->
+                                            val sel = activeOutfitId == outfit.id
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (sel) Color(0x4400F0FF) else Color(0xAA060B18))
+                                                    .border(1.dp, if (sel) Color(0xFF00F0FF) else Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING)
+                                                        onSelectOutfit(outfit.id)
+                                                    }
+                                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(outfit.label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                            }
+                                        }
+                                    }
+
+                                    Text("FACIAL EXPRESSIONS (57 MORPHS)", color = Color(0xFFF472B6), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                    listOf(
+                                        "CUTE" to "JOY",
+                                        "SMILE" to "FUN",
+                                        "SHOCK" to "SURPRISED",
+                                        "SHY" to "SORROW",
+                                        "POUT" to "ANGRY",
+                                        "CALM" to "NEUTRAL"
+                                    ).chunked(3).forEach { rowItems ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            rowItems.forEach { (lbl, emo) ->
+                                                val active = MikaLiveBridge.emotionId.value == emo
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(if (active) Color(0x44EC4899) else Color(0xAA060B18))
+                                                        .border(1.dp, if (active) Color(0xFFF472B6) else Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                                                        .clickable {
+                                                            MikaLiveBridge.emotionId.value = emo
+                                                            MikaLiveBridge.moodLabel.value = lbl
+                                                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
+                                                        }
+                                                        .padding(vertical = 8.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(lbl, color = if (active) Color(0xFFFBCFE8) else Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Black)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Text("BODY POSES & PHYSICS", color = Color(0xFF38BDF8), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(
+                                            Mika3DPose.STAND,
+                                            Mika3DPose.WAVE,
+                                            Mika3DPose.DANCE,
+                                            Mika3DPose.CHEER,
+                                            Mika3DPose.SLEEPY
+                                        ).forEach { pose ->
+                                            val sel = state.mika3DPose == pose
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (sel) Color(0x4438BDF8) else Color(0xAA060B18))
+                                                    .border(1.dp, if (sel) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
+                                                        onSelectPose(pose)
+                                                    }
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(pose.label.uppercase(), color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                2 -> {
+                                    // === TAB 2: STUDIO NEURAL HINGLISH VOICE + REDMAGIC CYBER SFX LAB ===
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("NEURAL ANIME VOICE (LIVE LIP-SYNC)", color = Color(0xFFF472B6), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(if (sfxOn) Color(0x334ADE80) else Color(0x33FF3B5C))
+                                                .border(1.dp, if (sfxOn) Color(0xFF4ADE80) else Color(0xFFFF3B5C), RoundedCornerShape(50))
+                                                .clickable {
+                                                    sfxOn = !sfxOn
+                                                    SciFiSfxEngine.enabled = sfxOn
+                                                    if (sfxOn) SciFiSfxEngine.play(ctx, SciFiSfx.CHARGE_CHIME)
+                                                }
+                                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                                        ) {
+                                            Text(if (sfxOn) "UI SFX: ON" else "UI SFX: OFF", color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
+                                        }
+                                    }
+
+                                    listOf(
+                                        Triple("GREET HI", "JOY", "greet"),
+                                        Triple("HEAD PAT", "FUN", "headpat"),
+                                        Triple("360 DANCE", "SURPRISED", "dance"),
+                                        Triple("SHY BLUSH", "SORROW", "shy"),
+                                        Triple("COMBAT TURBO", "ANGRY", "combat"),
+                                        Triple("AI BRAIN", "NEUTRAL", "brain")
+                                    ).chunked(3).forEach { rowItems ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            rowItems.forEach { (label, emo, clip) ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(Color(0x33EC4899))
+                                                        .border(1.dp, Color(0xFFF472B6), RoundedCornerShape(10.dp))
+                                                        .clickable {
+                                                            MikaLiveBridge.emotionId.value = emo
+                                                            MikaLiveBridge.moodLabel.value = label
+                                                            if (clip == "headpat") MikaLiveBridge.headPatSignal.intValue += 1
+                                                            if (clip == "dance") MikaLiveBridge.spinBounceSignal.intValue += 1
+                                                            SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
+                                                            MikaLiveBridge.voiceTrigger?.invoke("Mika voice $label", clip)
+                                                        }
+                                                        .padding(vertical = 8.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Text("REDMAGIC / MORA CLICK & TAP SFX", color = Color(0xFF00F0FF), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                                    SciFiSfx.entries.chunked(3).forEach { rowItems ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            rowItems.forEach { sfx ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .clip(RoundedCornerShape(9.dp))
+                                                        .background(Color(0x330EA5E9))
+                                                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f), RoundedCornerShape(9.dp))
+                                                        .clickable { SciFiSfxEngine.play(ctx, sfx) }
+                                                        .padding(vertical = 7.dp, horizontal = 4.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(sfx.name.replace("_", " "), color = Color.White, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                else -> {
+                                    // === TAB 3: PRO GAMING MODULES ===
+                                    Text("PRO GAMING MODULES (TAP FOR CLICK SFX)", color = Color(0xFF00F0FF), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                    PcbFeatureRowChip("NET GUARD", if (state.netGuardActive) "ACTIVE" else "SAFE OFF", state.netGuardActive, accent, state.themeStyle, { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onToggleNetGuard() }) { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("LEFT", "net_guard") }
+                                    PcbFeatureRowChip("GAMING DND", if (state.dndActive) "SILENT" else "OFF", state.dndActive, accent, state.themeStyle, { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onToggleDnd() }) { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("LEFT", "dnd") }
+                                    PcbFeatureRowChip("PRO AIM", state.crosshairStyle.label, state.crosshairStyle != CrosshairStyle.OFF, accent, state.themeStyle, { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onCycleCrosshair() }) { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("LEFT", "pro_aim") }
+                                    PcbFeatureRowChip("FOOTSTEP", when (state.footstepBoostLevel) { 1 -> "+6 dB"; 2 -> "+12 dB"; else -> "OFF" }, state.footstepBoostLevel > 0, accent, state.themeStyle, { SciFiSfxEngine.play(ctx, SciFiSfx.FOOTSTEP_SONAR); onCycleFootstep() }) { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("LEFT", "footstep") }
+                                    PcbFeatureRowChip("FPS GRAPH", if (state.liveGraphEnabled) "LIVE ON" else "OFF", state.liveGraphEnabled, accent, state.themeStyle, { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onToggleLiveGraph() }) { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("LEFT", "live_graph") }
+                                    PcbFeatureRowChip("RGB EDGE", if (state.rgbEdgeGlow) "GLOW ON" else "OFF", state.rgbEdgeGlow, accent, state.themeStyle, { SciFiSfxEngine.play(ctx, SciFiSfx.CHARGE_CHIME); onToggleRgbEdge() }) { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("LEFT", "rgb_edge") }
                                 }
                             }
-                        }
-                    }
-
-                    // Horizontal Game Switcher Rail
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        state.games.forEach { g ->
-                            val sel = g.packageName == selectedGame?.packageName
-                            Box(
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) accent.copy(alpha = 0.28f) else Color(0xBB070E1D)).border(1.dp, if (sel) accent else Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp)).clickable { onSelectGame(g.packageName) }.padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) { Text(g.name, color = Color.White, fontSize = 9.sp, fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1) }
-                        }
-                    }
-
-                    // Performance Mode Strip
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PerformanceMode.entries.forEach { m ->
-                            val sel = state.mode == m
-                            val mc = Color(m.accentHex)
-                            Box(
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (sel) mc.copy(alpha = 0.32f) else Color(0xAA060B16)).border(1.dp, if (sel) mc else Color.White.copy(alpha = 0.14f), RoundedCornerShape(9.dp)).clickable { onSelectMode(m) }.padding(vertical = 5.dp),
-                                contentAlignment = Alignment.Center
-                            ) { Text(m.title, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, maxLines = 1) }
                         }
                     }
                 }
-            }
-
-            Spacer(Modifier.height(5.dp))
-
-            // === BOTTOM FUTURISTIC PCB CONTROL DOCK ===
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DockActionPill("SIDEBAR", if (state.hudActive) "ON" else "OFF", state.hudActive, accent, Modifier.weight(1f), onToggleHud) { onPointFeature("DOWN", "cockpit") }
-                DockActionPill("3D ${state.aiName.uppercase()}", if (state.mika3DOverlayEnabled) "LIVE" else "OFF", state.mika3DOverlayEnabled, accent, Modifier.weight(1f), onToggle3DMika) { onPointFeature("DOWN", "3d_mika") }
-                DockActionPill("VOICE", "SPEAK", false, accent, Modifier.weight(1f), onStartVoiceInput) { onPointFeature("DOWN", "vision") }
-                DockActionPill("AI CHAT", "LIVE AI", showChat, accent, Modifier.weight(1f), onOpenChat) { onPointFeature("DOWN", "memory") }
-                DockActionPill("MUSIC", "PLAY", false, accent, Modifier.weight(1f), onPlayQuickSong) { onPointFeature("DOWN", "song") }
-                DockActionPill("MEMORY", "${state.memories.size}", false, accent, Modifier.weight(0.85f), { onOpenStudio(3) }) { onPointFeature("DOWN", "memory") }
             }
         }
 

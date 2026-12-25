@@ -1,4 +1,4 @@
-name: Build Mika AI v3.1 VRoid APK
+name: Build Mika AI v3.2 Demo UI APK
 
 on:
   push:
@@ -29,5 +29,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MikaAI-v3.1-debug-apk
+          name: MikaAI-v3.2-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk

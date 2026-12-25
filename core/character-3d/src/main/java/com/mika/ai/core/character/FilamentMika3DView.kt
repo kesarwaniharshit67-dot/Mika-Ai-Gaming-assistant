@@ -6,6 +6,7 @@ import android.opengl.Matrix
 import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -304,14 +305,14 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
             sway * 0.7f,
             sin(t * 0.8f) * 2.2f
         )
-        applyEuler("J_Bip_L_Shoulder", 0f, 0f, -4.5f + breathe * 0.3f)
-        applyEuler("J_Bip_R_Shoulder", 0f, 0f, 4.5f - breathe * 0.3f)
-        applyEuler("J_Bip_L_UpperArm", 5.5f + sway * 0.3f, 3.5f, -73f + breathe * 0.5f)
-        applyEuler("J_Bip_L_LowerArm", -4.5f, -14f - sin(t * 1.1f) * 2.5f, -9f)
-        applyEuler("J_Bip_L_Hand", sin(t * 1.3f) * 3f, 6f, 7f)
-        applyEuler("J_Bip_R_UpperArm", 5.5f - sway * 0.3f, -3.5f, 73f - breathe * 0.5f)
-        applyEuler("J_Bip_R_LowerArm", -4.5f, 14f + sin(t * 1.1f) * 2.5f, 9f)
-        applyEuler("J_Bip_R_Hand", cos(t * 1.3f) * 3f, -6f, -7f)
+        applyEuler("J_Bip_L_Shoulder", 0f, 0f, 4.5f - breathe * 0.3f)
+        applyEuler("J_Bip_R_Shoulder", 0f, 0f, -4.5f + breathe * 0.3f)
+        applyEuler("J_Bip_L_UpperArm", 6.5f + sway * 0.3f, 4.5f, 70f - breathe * 0.6f)
+        applyEuler("J_Bip_L_LowerArm", -5.5f, 14f + sin(t * 1.1f) * 2.5f, 9f)
+        applyEuler("J_Bip_L_Hand", sin(t * 1.3f) * 3f, -5f, -6f)
+        applyEuler("J_Bip_R_UpperArm", 6.5f - sway * 0.3f, -4.5f, -70f + breathe * 0.6f)
+        applyEuler("J_Bip_R_LowerArm", -5.5f, -14f - sin(t * 1.1f) * 2.5f, -9f)
+        applyEuler("J_Bip_R_Hand", cos(t * 1.3f) * 3f, 5f, 6f)
         applyEuler("J_Bip_L_UpperLeg", 0f, 0f, 0f)
         applyEuler("J_Bip_L_LowerLeg", 0f, 0f, 0f)
         applyEuler("J_Bip_R_UpperLeg", 0f, 0f, 0f)
@@ -322,10 +323,10 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
             "WAVE" -> {
                 val waveOsc = sin(t * 7.0f) * 18f
                 applyEuler("J_Bip_C_Head", -3f, -6f, 7f)
-                applyEuler("J_Bip_R_UpperArm", -20f, 14f, -32f)
-                applyEuler("J_Bip_R_LowerArm", -8f, 26f, -72f + waveOsc)
-                applyEuler("J_Bip_L_UpperArm", 7f, -6f, -62f)
-                applyEuler("J_Bip_L_LowerArm", -10f, 14f, -16f)
+                applyEuler("J_Bip_R_UpperArm", -18f, -14f, 34f)
+                applyEuler("J_Bip_R_LowerArm", -8f, -24f, 68f + waveOsc)
+                applyEuler("J_Bip_L_UpperArm", 7f, 6f, 66f)
+                applyEuler("J_Bip_L_LowerArm", -8f, 14f, 14f)
             }
             "DANCE" -> {
                 val b1 = sin(t * 5.2f)
@@ -333,10 +334,10 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
                 applyEuler("J_Bip_C_Hips", 0f, b2 * 13f, b1 * 3.5f, hipShiftX, hipY + abs(b1) * 0.025f)
                 applyEuler("J_Bip_C_Chest", b1 * 3.5f, -b2 * 9f, -b1 * 3.5f)
                 applyEuler("J_Bip_C_Head", b1 * 4f, b2 * 8f, b1 * 6f)
-                applyEuler("J_Bip_L_UpperArm", -26f + b1 * 12f, 18f, -42f + b1 * 14f)
-                applyEuler("J_Bip_L_LowerArm", -20f, -48f, -32f + b2 * 12f)
-                applyEuler("J_Bip_R_UpperArm", -26f - b1 * 12f, -18f, 42f + b1 * 14f)
-                applyEuler("J_Bip_R_LowerArm", -20f, 48f, 32f + b2 * 12f)
+                applyEuler("J_Bip_L_UpperArm", -22f + b1 * 10f, 16f, 44f - b1 * 12f)
+                applyEuler("J_Bip_L_LowerArm", -18f, 44f, 28f - b2 * 10f)
+                applyEuler("J_Bip_R_UpperArm", -22f - b1 * 10f, -16f, -44f - b1 * 12f)
+                applyEuler("J_Bip_R_LowerArm", -18f, -44f, -28f - b2 * 10f)
                 applyEuler("J_Bip_L_UpperLeg", max(0f, b1) * -9f, 0f, 2.5f)
                 applyEuler("J_Bip_L_LowerLeg", max(0f, b1) * 15f, 0f, 0f)
                 applyEuler("J_Bip_R_UpperLeg", max(0f, -b1) * -9f, 0f, -2.5f)
@@ -344,19 +345,19 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
             }
             "SHY" -> {
                 applyEuler("J_Bip_C_Head", 9f, 8f, 7f)
-                applyEuler("J_Bip_L_UpperArm", -18f, 24f, -58f)
-                applyEuler("J_Bip_R_UpperArm", -18f, -24f, 58f)
-                applyEuler("J_Bip_L_LowerArm", -20f, -54f, -26f)
-                applyEuler("J_Bip_R_LowerArm", -20f, 54f, 26f)
+                applyEuler("J_Bip_L_UpperArm", -16f, 22f, 58f)
+                applyEuler("J_Bip_R_UpperArm", -16f, -22f, -58f)
+                applyEuler("J_Bip_L_LowerArm", -18f, 48f, 24f)
+                applyEuler("J_Bip_R_LowerArm", -18f, -48f, -24f)
             }
             "CHEER" -> {
                 val bounce = sin(t * 7.2f)
                 applyEuler("J_Bip_C_Hips", 0f, 0f, 0f, hipShiftX, hipY + abs(bounce) * 0.03f)
                 applyEuler("J_Bip_C_Head", -5f, 0f, bounce * 4f)
-                applyEuler("J_Bip_L_UpperArm", -18f, 10f, 46f + bounce * 9f)
-                applyEuler("J_Bip_L_LowerArm", -12f, -24f, 20f)
-                applyEuler("J_Bip_R_UpperArm", -18f, -10f, -46f - bounce * 9f)
-                applyEuler("J_Bip_R_LowerArm", -12f, 24f, -20f)
+                applyEuler("J_Bip_L_UpperArm", -16f, 10f, -38f - bounce * 9f)
+                applyEuler("J_Bip_L_LowerArm", -10f, 20f, -18f)
+                applyEuler("J_Bip_R_UpperArm", -16f, -10f, 38f + bounce * 9f)
+                applyEuler("J_Bip_R_LowerArm", -10f, -20f, 18f)
             }
             "SIT" -> {
                 applyEuler("J_Bip_C_Spine", 5f, 0f, 0f)
@@ -364,17 +365,17 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
                 applyEuler("J_Bip_L_LowerLeg", 76f, 0f, 0f)
                 applyEuler("J_Bip_R_UpperLeg", -76f, -4f, 0f)
                 applyEuler("J_Bip_R_LowerLeg", 76f, 0f, 0f)
-                applyEuler("J_Bip_L_UpperArm", -20f, 14f, -60f)
-                applyEuler("J_Bip_R_UpperArm", -20f, -14f, 60f)
-                applyEuler("J_Bip_L_LowerArm", -20f, -32f, -20f)
-                applyEuler("J_Bip_R_LowerArm", -20f, 32f, 20f)
+                applyEuler("J_Bip_L_UpperArm", -18f, 14f, 62f)
+                applyEuler("J_Bip_R_UpperArm", -18f, -14f, -62f)
+                applyEuler("J_Bip_L_LowerArm", -18f, 30f, 18f)
+                applyEuler("J_Bip_R_LowerArm", -18f, -30f, -18f)
             }
             "COMBAT", "READY" -> {
                 applyEuler("J_Bip_C_Hips", 0f, 16f, 0f, hipShiftX, hipY)
-                applyEuler("J_Bip_L_UpperArm", -38f, 20f, -45f)
-                applyEuler("J_Bip_R_UpperArm", -44f, -20f, 45f)
-                applyEuler("J_Bip_L_LowerArm", -26f, -60f, -36f)
-                applyEuler("J_Bip_R_LowerArm", -26f, 60f, 36f)
+                applyEuler("J_Bip_L_UpperArm", -34f, 18f, 48f)
+                applyEuler("J_Bip_R_UpperArm", -38f, -18f, -48f)
+                applyEuler("J_Bip_L_LowerArm", -24f, 54f, 32f)
+                applyEuler("J_Bip_R_LowerArm", -24f, -54f, -32f)
             }
             "TURN_BACK" -> {
                 applyEuler("J_Bip_C_Hips", 0f, 180f, 0f, hipShiftX, hipY)
@@ -485,17 +486,19 @@ fun FilamentMika3DView(
     val currentIsSpeaking by rememberUpdatedState(isSpeaking)
     val currentOnTap by rememberUpdatedState(onTapModel)
 
-    val surfaceView = remember(outfitId, modelVersion) {
-        SurfaceView(ctx).apply {
-            setZOrderOnTop(false)
-            holder.setFormat(PixelFormat.TRANSLUCENT)
+    val textureView = remember(outfitId, modelVersion) {
+        TextureView(ctx).apply {
+            isOpaque = false
         }
     }
 
-    val holder = remember(surfaceView) {
-        val mv = ModelViewer(surfaceView)
+    val holder = remember(textureView) {
+        val mv = ModelViewer(textureView)
         mv.view.blendMode = View.BlendMode.TRANSLUCENT
-        mv.renderer.clearOptions = mv.renderer.clearOptions.apply { clear = true }
+        mv.renderer.clearOptions = mv.renderer.clearOptions.apply {
+            clear = true
+            clearColor = floatArrayOf(0f, 0f, 0f, 0f)
+        }
 
         // Calibrated 3-Point Warm Anime Studio Lighting (prevents flat white skin blowout)
         val em = EntityManager.get()
@@ -531,6 +534,21 @@ fun FilamentMika3DView(
             if (buf != null) {
                 mv.loadModelGlb(buf)
                 mv.transformToUnitCube()
+                mv.asset?.let { loadedAsset ->
+                    val rootTm = mv.engine.transformManager
+                    val rootInst = rootTm.getInstance(loadedAsset.root)
+                    if (rootInst != 0) {
+                        val m = FloatArray(16)
+                        rootTm.getTransform(rootInst, m)
+                        val scaleMat = FloatArray(16)
+                        Matrix.setIdentityM(scaleMat, 0)
+                        Matrix.translateM(scaleMat, 0, 0f, -0.06f, 0f)
+                        Matrix.scaleM(scaleMat, 0, 1.82f, 1.82f, 1.82f)
+                        val outRoot = FloatArray(16)
+                        Matrix.multiplyMM(outRoot, 0, scaleMat, 0, m, 0)
+                        rootTm.setTransform(rootInst, outRoot)
+                    }
+                }
             }
         }
 
@@ -540,7 +558,7 @@ fun FilamentMika3DView(
         var downY = 0f
         var lastX = 0f
         var downMs = 0L
-        surfaceView.setOnTouchListener { _, event: MotionEvent ->
+        textureView.setOnTouchListener { _, event: MotionEvent ->
             mv.onTouchEvent(event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -605,6 +623,6 @@ fun FilamentMika3DView(
     }
 
     key(outfitId, modelVersion) {
-        AndroidView(factory = { surfaceView }, modifier = modifier)
+        AndroidView(factory = { textureView }, modifier = modifier)
     }
 }
