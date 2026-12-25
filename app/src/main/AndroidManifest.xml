@@ -83,14 +83,14 @@
         <activity
             android:name=".EnergyChargingPodActivity"
             android:exported="false"
-            android:theme="@style/Theme.LavaTurbo" />
+            android:theme="@style/Theme.LavaTurboGlass" />
 
         <activity
             android:name=".MikaAwakeningAlarmActivity"
             android:exported="false"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:theme="@style/Theme.LavaTurbo" />
+            android:theme="@style/Theme.LavaTurboGlass" />
 
         <receiver
             android:name="com.mika.ai.feature.ecosystem.ChargingPodReceiver"
