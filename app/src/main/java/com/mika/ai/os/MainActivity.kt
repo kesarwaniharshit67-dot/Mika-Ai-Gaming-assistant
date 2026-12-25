@@ -866,7 +866,7 @@ private fun MikaAiHomeRoot(
                                 MikaLiveBridge.emotionId.value = "JOY"
                                 MikaLiveBridge.moodLabel.value = "Greeting You"
                                 SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
-                                onSetPose(Mika3DPose.WAVE)
+                                onSelectPose(Mika3DPose.WAVE)
                                 MikaLiveBridge.voiceTrigger?.invoke("Hi Commander! Main Mika hoon, ab full 3D neural voice ke saath ready hoon!", "greet")
                             }
                             .padding(horizontal = 9.dp, vertical = 5.dp)
@@ -879,7 +879,7 @@ private fun MikaAiHomeRoot(
                             .background(if (showSfxLab) Color(0xFF06B6D4).copy(alpha = 0.45f) else Color(0xFF0EA5E9).copy(alpha = 0.22f))
                             .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(50))
                             .clickable {
-                                SciFiSfxEngine.play(ctx, SciFiSfx.HUD_CLICK)
+                                SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
                                 showSfxLab = !showSfxLab
                             }
                             .padding(horizontal = 9.dp, vertical = 5.dp)
@@ -930,7 +930,7 @@ private fun MikaAiHomeRoot(
                                         .clickable {
                                             MikaLiveBridge.emotionId.value = emo
                                             MikaLiveBridge.moodLabel.value = lbl
-                                            SciFiSfxEngine.play(ctx, SciFiSfx.HUD_CLICK)
+                                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
                                         }
                                         .padding(vertical = 5.dp),
                                     contentAlignment = Alignment.Center
@@ -951,7 +951,7 @@ private fun MikaAiHomeRoot(
                                         .clickable {
                                             MikaLiveBridge.emotionId.value = emo
                                             MikaLiveBridge.moodLabel.value = lbl
-                                            SciFiSfxEngine.play(ctx, SciFiSfx.HUD_CLICK)
+                                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
                                         }
                                         .padding(vertical = 5.dp),
                                     contentAlignment = Alignment.Center
@@ -988,7 +988,7 @@ private fun MikaAiHomeRoot(
                                         MikaLiveBridge.emotionId.value = "SURPRISED"
                                         MikaLiveBridge.moodLabel.value = "Spinning!"
                                         SciFiSfxEngine.play(ctx, SciFiSfx.SPIN_BOUNCE)
-                                        onSetPose(Mika3DPose.DANCE)
+                                        onSelectPose(Mika3DPose.DANCE)
                                         MikaLiveBridge.voiceTrigger?.invoke("Whoa~ 360 degree spin! Mere hair physics dekho!", "dance")
                                     }
                                     .padding(vertical = 6.dp),
@@ -1129,25 +1129,25 @@ private fun MikaAiHomeRoot(
                                                     MikaLiveBridge.spinBounceSignal.intValue += 1
                                                     MikaLiveBridge.moodLabel.value = "Spin Bounce"
                                                     SciFiSfxEngine.play(ctx, SciFiSfx.SPIN_BOUNCE)
-                                                    onSetPose(Mika3DPose.DANCE)
+                                                    onSelectPose(Mika3DPose.DANCE)
                                                     MikaLiveBridge.voiceTrigger?.invoke("Whoa! 360 spin bounce!", clip)
                                                 }
                                                 "SHY" -> {
                                                     MikaLiveBridge.moodLabel.value = "Shy Blush"
                                                     SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
-                                                    onSetPose(Mika3DPose.SLEEPY)
+                                                    onSelectPose(Mika3DPose.SLEEPY)
                                                     MikaLiveBridge.voiceTrigger?.invoke("Arey itna mat dekho, sharam aati hai!", clip)
                                                 }
                                                 "READY" -> {
                                                     MikaLiveBridge.moodLabel.value = "Combat Turbo"
                                                     SciFiSfxEngine.play(ctx, SciFiSfx.IGNITION)
-                                                    onSetPose(Mika3DPose.CHEER)
+                                                    onSelectPose(Mika3DPose.CHEER)
                                                     MikaLiveBridge.voiceTrigger?.invoke("Turbo mode locked! Chalo match jeette hain!", clip)
                                                 }
                                                 else -> {
                                                     MikaLiveBridge.moodLabel.value = "Greeting"
                                                     SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
-                                                    onSetPose(Mika3DPose.WAVE)
+                                                    onSelectPose(Mika3DPose.WAVE)
                                                     MikaLiveBridge.voiceTrigger?.invoke("Hi Commander! Main Mika hoon!", clip)
                                                 }
                                             }
