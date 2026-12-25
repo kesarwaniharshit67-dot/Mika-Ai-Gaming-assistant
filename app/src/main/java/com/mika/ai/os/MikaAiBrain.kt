@@ -33,6 +33,13 @@ data class MikaActionResult(
     val songQuery: String? = null
 )
 
+data class ScreenAnalysisResult(
+    val message: String,
+    val avgLuma: Float,
+    val recommendHuntFilter: Boolean,
+    val thermalAlert: Boolean
+)
+
 /**
  * MIKA AI v3.0 Studio Neural Anime Girl Voice Engine:
  * - Plays 6 real studio-synthesized Hinglish anime girl MP3 clips from assets/voices/
@@ -226,19 +233,45 @@ object MikaAiBrain {
 
     fun parseSettingCommand(text: String): Pair<String, Boolean>? {
         val t = text.lowercase()
-        val turnOff = t.contains("off") || t.contains("band") || t.contains("disable") || t.contains("hata")
-        val turnOn = t.contains("on") || t.contains("chalu") || t.contains("enable") || t.contains("laga") || t.contains("start")
+        // Explicit 4-mode switches
+        if (t.contains("eco mode") || (t.contains("eco") && (t.contains("laga") || t.contains("on") || t.contains("mode")))) return "mode_eco" to true
+        if (t.contains("balance mode") || t.contains("balanced mode")) return "mode_balance" to true
+        if (t.contains("rise mode") || (t.contains("rise") && (t.contains("laga") || t.contains("on") || t.contains("mode")))) return "mode_rise" to true
+        if (t.contains("diablo mode") || (t.contains("diablo") && (t.contains("laga") || t.contains("on") || t.contains("mode")))) return "mode_diablo" to true
+
+        // Relative brightness / volume commands
+        if (t.contains("brightness")) {
+            if (t.contains("kam") || t.contains("low") || t.contains("down") || t.contains("ghata")) return "brightness_down" to true
+            if (t.contains("jyada") || t.contains("high") || t.contains("up") || t.contains("badha") || t.contains("full")) return "brightness_up" to true
+        }
+        if (t.contains("volume") || t.contains("awaaz") || t.contains("awaz")) {
+            if (t.contains("kam") || t.contains("low") || t.contains("down") || t.contains("ghata")) return "volume_down" to true
+            if (t.contains("jyada") || t.contains("high") || t.contains("up") || t.contains("badha") || t.contains("full")) return "volume_up" to true
+        }
+        if (t.contains("fiber") && (t.contains("save") || t.contains("note") || t.contains("clipboard"))) return "fiber_save" to true
+
+        val turnOff = t.contains("off") || t.contains("band") || t.contains("disable") || t.contains("hata") || t.contains("hide") || t.contains("chhupa")
+        val turnOn = t.contains("on") || t.contains("chalu") || t.contains("enable") || t.contains("laga") || t.contains("start") || t.contains("show") || t.contains("dikha") || t.contains("apply")
         if (!turnOn && !turnOff) return null
         val targetState = !turnOff
         return when {
-            t.contains("hunt") || t.contains("night") || t.contains("filter") -> "hunt" to targetState
+            t.contains("crosshair") && (t.contains("hide") || t.contains("chhupa")) -> "crosshair_hide" to true
+            t.contains("crosshair") && (t.contains("show") || t.contains("dikha")) -> "crosshair_hide" to false
+            t.contains("hunt") || t.contains("night") || t.contains("amber") || t.contains("filter") -> "hunt" to targetState
             t.contains("crosshair") || t.contains("aim") -> "crosshair" to targetState
-            t.contains("footstep") || t.contains("audio boost") || t.contains("sound boost") -> "footstep" to targetState
-            t.contains("net guard") || t.contains("vpn") || t.contains("firewall") -> "netguard" to targetState
-            t.contains("dnd") || t.contains("silent") -> "dnd" to targetState
-            t.contains("rgb") || t.contains("edge glow") -> "rgb" to targetState
+            t.contains("footstep") || t.contains("audio boost") || t.contains("sound boost") || t.contains("eq") -> "footstep" to targetState
+            t.contains("net guard") || t.contains("vpn") || t.contains("firewall") || t.contains("ping fix") -> "netguard" to targetState
+            t.contains("dnd") || t.contains("silent") || t.contains("bullet shield") || t.contains("disturb") -> "dnd" to targetState
+            t.contains("rgb") || t.contains("edge glow") || t.contains("led") -> "rgb" to targetState
+            t.contains("info pill") || t.contains("telemetry pill") -> "info_pill" to targetState
             t.contains("graph") || t.contains("fps") -> "graph" to targetState
-            t.contains("3d") -> "3dmika" to targetState
+            t.contains("aux") || t.contains("range line") || t.contains("grid line") -> "aux_line" to targetState
+            t.contains("counter") || t.contains("tally") -> "counter" to targetState
+            t.contains("timer") || t.contains("stopwatch") -> "timer" to targetState
+            t.contains("touch lock") || t.contains("touch shield") -> "touch_lock" to targetState
+            t.contains("afk") || t.contains("dim") || t.contains("hang up") -> "afk_dim" to targetState
+            t.contains("3d") || t.contains("avatar") -> "3dmika" to targetState
+            t.contains("voice") || t.contains("speak") -> "voice" to targetState
             else -> null
         }
     }
@@ -387,11 +420,29 @@ object MikaAiBrain {
         val personality = PrefsStore.getMikaPersonality(ctx)
         val studioTuning = PersonalityStudioStore.toPromptDirective(ctx)
         val mem = MikaMemoryStore.buildMemoryPromptBlock(ctx)
+        val socTag = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            "${android.os.Build.SOC_MANUFACTURER} ${android.os.Build.SOC_MODEL}".trim()
+        } else android.os.Build.HARDWARE.orEmpty()
         return "Your name is $aiName. The user's name is $userName. ${personality.systemDirective} $studioTuning $mem. " +
-            "Current game: ${gameName.ifBlank { "Dashboard" }}. Live phone: ${telemetry.freeRamMb}MB free RAM, ${telemetry.batteryTempC}C, ${telemetry.refreshRateHz}Hz, ${telemetry.pingMs}ms ping, ${telemetry.batteryPct}% battery. " +
+            "Current game: ${gameName.ifBlank { "Dashboard" }}. Phone: ${socTag.ifBlank { "Android" }}, ${telemetry.freeRamMb}MB free RAM, ${telemetry.batteryTempC}C, ${telemetry.refreshRateHz}Hz, ${telemetry.pingMs}ms ping, ${telemetry.batteryPct}% battery. " +
             "You have a live 3D body! Append ONE pose tag when appropriate: [POSE:SIT], [POSE:TURN_BACK], [POSE:STAND], [POSE:WAVE], [POSE:DANCE], [POSE:CHEER], [POSE:SLEEPY]. " +
+            "If $userName asks to play music, append [SONG: query]. " +
+            "If $userName asks to change a gaming setting/mode (hunt, crosshair, crosshair_hide, footstep, netguard, dnd, rgb, graph, aux_line, counter, timer, info_pill, touch_lock, afk_dim, 3dmika, mode_eco, mode_balance, mode_rise, mode_diablo, brightness_up, brightness_down, volume_up, volume_down, fiber_save), append [SET:key=on/off]. " +
             "If $userName shares a personal detail or asks you to remember something, append [REMEMBER: short fact]. " +
-            "Always reply in natural, lively Hinglish (max 3 short sentences, no markdown asterisks)."
+            "Never fabricate exact hidden enemy counts or floor heights — only give honest tactical advice from screen cues, audio cues, and settings. " +
+            "Always reply in natural, cute, lively Hinglish (max 3 short sentences, no markdown asterisks)."
+    }
+
+    private fun extractActionTags(raw: String): Triple<String, Pair<String, Boolean>?, String?> {
+        var songQ: String? = null
+        val noSong = Regex("\\[SONG:\\s*([^\\]]+)\\]", RegexOption.IGNORE_CASE).replace(raw) { m ->
+            songQ = m.groupValues.getOrNull(1)?.trim(); ""
+        }
+        var setCmd: Pair<String, Boolean>? = null
+        val noSet = Regex("\\[SET:\\s*([a-z0-9_]+)\\s*=\\s*(on|off)\\]", RegexOption.IGNORE_CASE).replace(noSong) { m ->
+            setCmd = m.groupValues[1].lowercase() to m.groupValues[2].equals("on", true); ""
+        }
+        return Triple(noSet, setCmd, songQ)
     }
 
     suspend fun askSmartText(
@@ -417,8 +468,9 @@ object MikaAiBrain {
         }
         if (settingCmd != null && apiKey.isBlank()) {
             val st = if (settingCmd.second) "ON" else "OFF"
+            val label = settingCmd.first.replace("_", " ").uppercase()
             return@withContext MikaActionResult(
-                cleanReply = "Done $userName! ${settingCmd.first.uppercase()} $st kar diya!",
+                cleanReply = "Done $userName! $label $st kar diya!",
                 pose = Mika3DPose.CHEER,
                 settingCommand = settingCmd
             )
@@ -430,7 +482,7 @@ object MikaAiBrain {
                 Mika3DPose.TURN_BACK -> "Peeche mud gayi $userName! Back design kaisa laga?"
                 Mika3DPose.DANCE -> "Booyah dance time $userName!"
                 Mika3DPose.STAND -> "Khadi ho gayi $userName, batao kya karna hai!"
-                else -> "Hey $userName! Main $aiName hoon (${telemetry.freeRamMb}MB RAM, ${telemetry.batteryTempC}°C). STUDIO -> AI mein apni Gemini/OpenAI/Groq/OpenRouter API key daal kar mujhe 100% live AI bana lo!"
+                else -> "Hey $userName! Main $aiName hoon (${telemetry.freeRamMb}MB RAM, ${telemetry.batteryTempC}°C). CENTER -> AI mein Gemini/OpenAI/Claude/Groq/DeepSeek/OpenRouter key daal kar live AI bana lo!"
             }
             return@withContext MikaActionResult(offlineReply, localPose, null, settingCmd, songQuery)
         }
@@ -469,9 +521,10 @@ object MikaAiBrain {
             }
         }
         val aiPose = Mika3DCharacterView.parsePoseCommand(raw)
-        val (noMem, savedMem) = MikaMemoryStore.extractAndSaveFromReply(ctx, raw)
+        val (noTags, tagSetCmd, tagSongQ) = extractActionTags(raw)
+        val (noMem, savedMem) = MikaMemoryStore.extractAndSaveFromReply(ctx, noTags)
         val clean = Mika3DCharacterView.stripPoseTags(noMem)
-        MikaActionResult(clean, localPose ?: aiPose, savedMem, settingCmd, songQuery)
+        MikaActionResult(clean, localPose ?: aiPose, savedMem, settingCmd ?: tagSetCmd, songQuery ?: tagSongQ)
     }
 
     suspend fun askSmartAudio(
@@ -514,31 +567,13 @@ object MikaAiBrain {
         MikaActionResult(clean, pose, savedMem, setCmd, songQ)
     }
 
-    suspend fun analyzeLiveScreen(
+    suspend fun analyzeLiveScreenStructured(
         ctx: Context,
         frame: Bitmap?,
         gameName: String,
         telemetry: DeviceTelemetry
-    ): String = withContext(Dispatchers.IO) {
+    ): ScreenAnalysisResult = withContext(Dispatchers.IO) {
         val userName = PrefsStore.getUserName(ctx)
-        val apiKey = PrefsStore.getGeminiApiKey(ctx)
-        if (frame != null && apiKey.isNotBlank() && PrefsStore.getAiProvider(ctx) == AiProvider.GEMINI) {
-            val scaled = if (frame.width > 640) Bitmap.createScaledBitmap(frame, 640, (frame.height * 640f / frame.width).toInt().coerceAtLeast(1), true) else frame
-            val baos = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 70, baos)
-            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-            val prompt = "You are ${PrefsStore.getAiName(ctx)} watching $userName's live screen in ${gameName.ifBlank { "a mobile game" }} " +
-                "(${telemetry.batteryTempC}C, ${telemetry.freeRamMb}MB RAM, ${telemetry.pingMs}ms ping). " +
-                "Check darkness, enemies, HP, minimap. If dark, suggest applying Hunt Mode filter to $userName. Reply in 1 sharp Hinglish sentence (max 18 words)."
-            val parts = JSONArray().apply {
-                put(JSONObject().put("text", prompt))
-                put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
-            }
-            val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
-            val cloud = postGemini(apiKey, contents, 160).first
-            if (!cloud.isNullOrBlank()) return@withContext cloud
-        }
-        // Smart local frame analysis fallback
         var avgLuma = 120f
         if (frame != null && frame.width > 16 && frame.height > 16) {
             var sum = 0L; var cnt = 0
@@ -553,12 +588,42 @@ object MikaAiBrain {
             }
             if (cnt > 0) avgLuma = sum.toFloat() / cnt
         }
-        when {
-            avgLuma < 62f -> "$userName, scene bahut dark hai! Kya main Hunt Mode filter apply kar doon taaki enemies clear dikhein?"
-            telemetry.batteryTempC >= 41.5f -> "$userName, phone ${telemetry.batteryTempC}°C garam ho raha hai — Brightness thodi kam kar lo!"
-            else -> "$userName, ${telemetry.refreshRateHz}Hz smooth chal raha hai — Footstep Boost ON rakho aur cover hold karo!"
+        val isDark = frame != null && avgLuma < 68f
+        val isHot = telemetry.batteryTempC >= 39.8f
+
+        val apiKey = PrefsStore.getGeminiApiKey(ctx)
+        if (frame != null && apiKey.isNotBlank() && PrefsStore.getAiProvider(ctx) == AiProvider.GEMINI) {
+            val scaled = if (frame.width > 640) Bitmap.createScaledBitmap(frame, 640, (frame.height * 640f / frame.width).toInt().coerceAtLeast(1), true) else frame
+            val baos = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 70, baos)
+            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+            val prompt = "You are ${PrefsStore.getAiName(ctx)} watching $userName's live screen in ${gameName.ifBlank { "a mobile game" }} " +
+                "(luma=${avgLuma.toInt()}, ${telemetry.batteryTempC}C, ${telemetry.freeRamMb}MB RAM, ${telemetry.pingMs}ms ping). " +
+                "Analyze darkness, visible threats, HP, minimap. Do NOT invent hidden enemies. If dark, offer Hunt Mode filter to $userName. Reply in 1 sharp Hinglish sentence (max 18 words)."
+            val parts = JSONArray().apply {
+                put(JSONObject().put("text", prompt))
+                put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
+            }
+            val contents = JSONArray().put(JSONObject().put("role", "user").put("parts", parts))
+            val cloud = postGemini(apiKey, contents, 160).first
+            if (!cloud.isNullOrBlank()) {
+                return@withContext ScreenAnalysisResult(cloud, avgLuma, isDark || cloud.contains("hunt", true) || cloud.contains("filter", true), isHot)
+            }
         }
+        val msg = when {
+            isDark -> "$userName, screen dark hai (${avgLuma.toInt()} luma)! Hunt Night Filter apply kar doon taaki visibility clear ho?"
+            isHot -> "$userName, phone ${"%.1f".format(telemetry.batteryTempC)}°C garam ho raha hai — Brightness kam ya ECO mode laga lo!"
+            else -> "$userName, ${telemetry.refreshRateHz}Hz smooth chal raha hai — Footstep EQ + cover hold rakho!"
+        }
+        ScreenAnalysisResult(msg, avgLuma, isDark, isHot)
     }
+
+    suspend fun analyzeLiveScreen(
+        ctx: Context,
+        frame: Bitmap?,
+        gameName: String,
+        telemetry: DeviceTelemetry
+    ): String = analyzeLiveScreenStructured(ctx, frame, gameName, telemetry).message
 
     suspend fun generateAutonomousRemark(ctx: Context, telemetry: DeviceTelemetry, gameName: String): Pair<String, Mika3DPose> = withContext(Dispatchers.IO) {
         val userName = PrefsStore.getUserName(ctx)

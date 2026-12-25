@@ -237,7 +237,7 @@ data class TurboUiState(
     val counterOverlayEnabled: Boolean = false,
     val crosshairQuickHide: Boolean = false,
     val mika3DOverlayEnabled: Boolean = false,
-    val mika3DModeOnDashboard: Boolean = false,
+    val mika3DModeOnDashboard: Boolean = true,
     val mika3DPose: Mika3DPose = Mika3DPose.WAVE,
     val mika3DAppearance: Mika3DAppearance = Mika3DAppearance(),
     val activeWireTarget: String = "",

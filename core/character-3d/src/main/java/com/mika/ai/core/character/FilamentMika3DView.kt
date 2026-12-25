@@ -237,15 +237,20 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
         val isCombat = poseId.equals("COMBAT", true) || poseId.equals("READY", true)
         val isWave = poseId.equals("WAVE", true)
         val isDance = poseId.equals("DANCE", true)
+        val isPointLeft = poseId.equals("POINT_LEFT", true)
+        val isPointRight = poseId.equals("POINT_RIGHT", true)
+        val isPointDown = poseId.equals("POINT_DOWN", true)
         val multL = when {
             isCombat -> 2.1f
             isDance -> 0.85f
+            isPointRight -> 2.0f
             else -> 1.0f
         }
         val multR = when {
             isCombat -> 2.1f
             isWave -> 0.30f
             isDance -> 0.85f
+            isPointLeft || isPointDown -> 2.0f
             else -> 1.0f
         }
         val curls = mapOf(
@@ -255,9 +260,11 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
             "Little" to floatArrayOf(27f, 30f, 18f)
         )
         listOf(Triple("L", -1f, multL), Triple("R", 1f, multR)).forEach { (side, sgn, mult) ->
+            val pointingThisHand = (side == "R" && (isPointLeft || isPointDown)) || (side == "L" && isPointRight)
             curls.forEach { (finger, degs) ->
+                val fMult = if (pointingThisHand && finger == "Index") 0.08f else mult
                 for (i in degs.indices) {
-                    applySingleEuler("J_Bip_${side}_${finger}${i + 1}", 0f, 0f, sgn * (degs[i] * mult + pulse))
+                    applySingleEuler("J_Bip_${side}_${finger}${i + 1}", 0f, 0f, sgn * (degs[i] * fMult + pulse))
                 }
             }
             applySingleEuler("J_Bip_${side}_Thumb2", 0f, sgn * (16f * mult), 0f)
@@ -382,24 +389,30 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
                 applyEuler("J_Bip_C_Head", 0f, -26f, 0f)
             }
             "POINT_LEFT" -> {
-                applyEuler("J_Bip_C_Head", 0f, 22f, 0f)
-                applyEuler("J_Bip_L_UpperArm", -10f, 0f, 8f)
-                applyEuler("J_Bip_L_LowerArm", 0f, 0f, 0f)
+                // Viewer's left = avatar's right arm reaching outward!
+                applyEuler("J_Bip_C_Head", -2f, 24f, -4f)
+                applyEuler("J_Bip_R_UpperArm", -16f, -8f, -12f)
+                applyEuler("J_Bip_R_LowerArm", -4f, -6f, -4f)
+                applyEuler("J_Bip_L_UpperArm", 6f, 5f, 68f)
             }
             "POINT_RIGHT" -> {
-                applyEuler("J_Bip_C_Head", 0f, -22f, 0f)
-                applyEuler("J_Bip_R_UpperArm", -10f, 0f, -8f)
-                applyEuler("J_Bip_R_LowerArm", 0f, 0f, 0f)
+                // Viewer's right = avatar's left arm reaching outward!
+                applyEuler("J_Bip_C_Head", -2f, -24f, 4f)
+                applyEuler("J_Bip_L_UpperArm", -16f, 8f, 12f)
+                applyEuler("J_Bip_L_LowerArm", -4f, 6f, 4f)
+                applyEuler("J_Bip_R_UpperArm", 6f, -5f, -68f)
             }
             "POINT_DOWN" -> {
-                applyEuler("J_Bip_C_Head", 16f, 0f, 0f)
-                applyEuler("J_Bip_R_UpperArm", -26f, 0f, 36f)
-                applyEuler("J_Bip_R_LowerArm", -18f, 0f, 10f)
+                applyEuler("J_Bip_C_Head", 18f, 0f, 0f)
+                applyEuler("J_Bip_R_UpperArm", -28f, -6f, -38f)
+                applyEuler("J_Bip_R_LowerArm", -12f, 0f, -10f)
             }
             "SLEEPY" -> {
-                val nod = sin(t * 1.1f) * 5f
-                applyEuler("J_Bip_C_Spine", 8f, 0f, 0f)
-                applyEuler("J_Bip_C_Head", 20f + nod, 0f, 7f)
+                val nod = sin(t * 1.1f) * 6f
+                applyEuler("J_Bip_C_Spine", 9f, 0f, 0f)
+                applyEuler("J_Bip_C_Head", 22f + nod, 0f, 8f)
+                applyEuler("J_Bip_L_UpperArm", -14f, 10f, 70f)
+                applyEuler("J_Bip_R_UpperArm", -14f, -10f, -70f)
             }
         }
 
@@ -427,18 +440,20 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
             tm.setTransform(sb.inst, outMat)
         }
 
-        // 57 Facial Expression Blendshapes + Auto-Blink (3.8s) + Live A-I-U-E-O Voice Lip-Sync
+        // 57 Facial Expression Blendshapes + Auto-Blink (3.8s) + Live A-I-U-E-O Voice Lip-Sync + Sleepy Yawn
         if (morphMeshes.isNotEmpty()) {
             val emo = emotionId.uppercase()
-            setMorphWeight("Fcl_ALL_Joy", if (emo == "JOY") 0.80f else 0f, 0.22f)
-            setMorphWeight("Fcl_ALL_Fun", if (emo == "FUN") 0.84f else 0f, 0.22f)
-            setMorphWeight("Fcl_ALL_Surprised", if (emo == "SURPRISED") 0.82f else 0f, 0.22f)
-            setMorphWeight("Fcl_ALL_Angry", if (emo == "ANGRY") 0.75f else 0f, 0.22f)
-            setMorphWeight("Fcl_ALL_Sorrow", if (emo == "SORROW") 0.70f else 0f, 0.22f)
+            val isSleepy = poseId.equals("SLEEPY", true) || emo == "SLEEPY"
+            setMorphWeight("Fcl_ALL_Joy", if (emo == "JOY" && !isSleepy) 0.80f else 0f, 0.22f)
+            setMorphWeight("Fcl_ALL_Fun", if (emo == "FUN" && !isSleepy) 0.84f else 0f, 0.22f)
+            setMorphWeight("Fcl_ALL_Surprised", if (emo == "SURPRISED" && !isSleepy) 0.82f else 0f, 0.22f)
+            setMorphWeight("Fcl_ALL_Angry", if (emo == "ANGRY" && !isSleepy) 0.78f else 0f, 0.22f)
+            setMorphWeight("Fcl_ALL_Sorrow", if (emo == "SORROW" && !isSleepy) 0.72f else 0f, 0.22f)
 
             val bc = t % 3.8f
             val blink = if (bc > 3.64f) sin(((bc - 3.64f) / 0.16f) * PI.toFloat()) else 0f
-            setMorphWeight("Fcl_EYE_Close", if (emo == "JOY") max(blink, 0.12f) else blink, 0.45f)
+            val sleepyEye = if (isSleepy) 0.68f + sin(t * 1.4f) * 0.18f else 0f
+            setMorphWeight("Fcl_EYE_Close", max(sleepyEye, if (emo == "JOY") max(blink, 0.12f) else blink), 0.45f)
 
             if (isSpeaking) {
                 val vA = (sin(t * 14.2f) * 0.42f + 0.44f).coerceIn(0f, 0.88f)
@@ -447,6 +462,11 @@ private class VrmBoneRig(private val viewer: ModelViewer) {
                 setMorphWeight("Fcl_MTH_A", vA, 0.48f)
                 setMorphWeight("Fcl_MTH_O", vO, 0.42f)
                 setMorphWeight("Fcl_MTH_I", vI, 0.42f)
+            } else if (isSleepy) {
+                val yawn = ((sin(t * 1.25f) - 0.35f) * 0.95f).coerceIn(0f, 0.65f)
+                setMorphWeight("Fcl_MTH_A", yawn * 0.4f, 0.22f)
+                setMorphWeight("Fcl_MTH_O", yawn, 0.22f)
+                setMorphWeight("Fcl_MTH_I", 0f, 0.25f)
             } else {
                 setMorphWeight("Fcl_MTH_A", 0f, 0.28f)
                 setMorphWeight("Fcl_MTH_O", 0f, 0.28f)

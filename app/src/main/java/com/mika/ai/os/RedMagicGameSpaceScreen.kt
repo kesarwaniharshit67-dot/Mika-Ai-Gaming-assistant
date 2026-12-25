@@ -133,6 +133,7 @@ fun RedMagicGameSpaceRoot(
     onToggleDashboard3D: () -> Unit,
     onStartVoiceInput: () -> Unit,
     onOpenUniverse: () -> Unit,
+    onOpenFeatureInventory: () -> Unit,
     onOpenStudio: (Int) -> Unit,
     onCloseStudio: () -> Unit,
     onChangeStudioTab: (Int) -> Unit,
@@ -333,6 +334,10 @@ fun RedMagicGameSpaceRoot(
                         SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
                         showPlugins = true
                     }
+                    TopActionChip("210+ ?", Color(0xFF22C55E), false) {
+                        SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING)
+                        onOpenFeatureInventory()
+                    }
                     TopActionChip("SFX & 3D", Color(0xFFF472B6), false) {
                         SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING)
                         showCenterSfx = true
@@ -350,29 +355,63 @@ fun RedMagicGameSpaceRoot(
 
             Spacer(Modifier.height(6.dp))
 
-            // === MAIN STAGE ===
+            // === MAIN STAGE: LEFT FEATURES | CENTER 3D MIKA | RIGHT CONTROLS ===
             if (activeBottomTab == GameSpaceTab.LOBBY) {
                 Row(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // LEFT VERTICAL GAME LIST (Signature RedMagic Rail)
-                    GameListRail(
-                        games = state.games,
-                        selectedPkg = selectedGame?.packageName.orEmpty(),
-                        accent = modeAccent,
-                        onSelect = { pkg ->
-                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
-                            onSelectGame(pkg)
-                        },
-                        onAddGame = {
-                            SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
-                            onOpenAddGame()
-                        },
-                        modifier = Modifier.weight(0.24f).fillMaxHeight()
-                    )
+                    // LEFT FLANKING COLUMN: Games Rail + Left Tactical Boosts (each with ? + POINT_LEFT!)
+                    Column(
+                        modifier = Modifier.weight(0.28f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GameListRail(
+                            games = state.games,
+                            selectedPkg = selectedGame?.packageName.orEmpty(),
+                            accent = modeAccent,
+                            onSelect = { pkg ->
+                                SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
+                                onSelectGame(pkg)
+                            },
+                            onAddGame = {
+                                SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
+                                onOpenAddGame()
+                            },
+                            modifier = Modifier.fillMaxWidth().weight(0.56f)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(0.44f)
+                                .clip(chamfer(12.dp, 12.dp, 4.dp))
+                                .background(RmSurface)
+                                .border(1.dp, RmBorderMuted, chamfer(12.dp, 12.dp, 4.dp))
+                                .padding(7.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("LEFT BOOSTS", color = modeAccent, fontSize = 7.2.sp, fontWeight = FontWeight.Black, letterSpacing = 0.9.sp)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ToggleTile("NET GUARD", if (state.netGuardActive) "ON" else "OFF", state.netGuardActive, modeAccent, Modifier.weight(1f), onHelp = { onPointFeature("LEFT", "net_guard") }) {
+                                    SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("LEFT", null); onToggleNetGuard()
+                                }
+                                ToggleTile("DND", if (state.dndActive) "ON" else "OFF", state.dndActive, modeAccent, Modifier.weight(1f), onHelp = { onPointFeature("LEFT", "dnd") }) {
+                                    SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("LEFT", null); onToggleDnd()
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ToggleTile("PRO AIM", if (state.crosshairQuickHide) "HIDE" else state.crosshairStyle.label, state.crosshairStyle != CrosshairStyle.OFF && !state.crosshairQuickHide, modeAccent, Modifier.weight(1f), onHelp = { onPointFeature("LEFT", "pro_aim") }) {
+                                    SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("LEFT", null); onCycleCrosshair()
+                                }
+                                ToggleTile("EQ", when (state.footstepBoostLevel) { 1 -> "+6dB"; 2 -> "+12dB"; else -> "OFF" }, state.footstepBoostLevel > 0, modeAccent, Modifier.weight(1f), onHelp = { onPointFeature("LEFT", "footstep") }) {
+                                    SciFiSfxEngine.play(ctx, SciFiSfx.FOOTSTEP_SONAR); onPointFeature("LEFT", null); onCycleFootstep()
+                                }
+                            }
+                        }
+                    }
 
-                    // CENTERPIECE: TURBINE OR FULL-HEIGHT 3D MIKA
+                    // CENTERPIECE: FULL-HEIGHT 3D FILAMENT MIKA (or optional Turbine View!)
                     CenterTurbineStage(
                         state = state,
                         accent = modeAccent,
@@ -394,10 +433,10 @@ fun RedMagicGameSpaceRoot(
                             SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING)
                             onStartVoiceInput()
                         },
-                        modifier = Modifier.weight(0.46f).fillMaxHeight()
+                        modifier = Modifier.weight(0.44f).fillMaxHeight()
                     )
 
-                    // RIGHT COLUMN: MODE SELECTOR + LAUNCH CTA + QUICK TILES
+                    // RIGHT FLANKING COLUMN: 4 Modes + Right Controls (each with ? + POINT_RIGHT!) + START GAME
                     RightLaunchDeck(
                         state = state,
                         selectedGame = selectedGame,
@@ -407,6 +446,7 @@ fun RedMagicGameSpaceRoot(
                         readiness = readiness,
                         onSelectMode = { m ->
                             SciFiSfxEngine.play(ctx, SciFiSfx.MODE_SHIFT)
+                            onPointFeature("RIGHT", null)
                             onSelectMode(m)
                         },
                         onLaunchGame = { g ->
@@ -416,17 +456,19 @@ fun RedMagicGameSpaceRoot(
                         onOpenAddGame = onOpenAddGame,
                         onOpenEnergyCube = {
                             SciFiSfxEngine.play(ctx, SciFiSfx.SIDEBAR_SLIDE)
+                            onPointFeature("RIGHT", null)
                             showEnergyCube = true
                         },
-                        onToggleHud = { SciFiSfxEngine.play(ctx, SciFiSfx.SIDEBAR_SLIDE); onToggleHud() },
-                        onToggleNetGuard = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onToggleNetGuard() },
-                        onToggleDnd = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onToggleDnd() },
-                        onCycleFootstep = { SciFiSfxEngine.play(ctx, SciFiSfx.FOOTSTEP_SONAR); onCycleFootstep() },
-                        onCycleCrosshair = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onCycleCrosshair() },
-                        onToggle3DMika = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onToggle3DMika() },
-                        onRequestVision = { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onRequestVision() },
-                        onOpenChat = { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onOpenChat() },
-                        modifier = Modifier.weight(0.30f).fillMaxHeight()
+                        onToggleHud = { SciFiSfxEngine.play(ctx, SciFiSfx.SIDEBAR_SLIDE); onPointFeature("RIGHT", null); onToggleHud() },
+                        onToggleRgbEdge = { SciFiSfxEngine.play(ctx, SciFiSfx.CHARGE_CHIME); onPointFeature("RIGHT", null); onToggleRgbEdge() },
+                        onToggleLiveGraph = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("RIGHT", null); onToggleLiveGraph() },
+                        onToggleAuxLine = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("RIGHT", null); onToggleAuxLine() },
+                        onToggleCounter = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("RIGHT", null); onToggleCounter() },
+                        onToggle3DMika = { SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("RIGHT", null); onToggle3DMika() },
+                        onRequestVision = { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("RIGHT", null); onRequestVision() },
+                        onOpenChat = { SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("RIGHT", null); onOpenChat() },
+                        onHelpFeature = { id -> onPointFeature("RIGHT", id) },
+                        modifier = Modifier.weight(0.28f).fillMaxHeight()
                     )
                 }
             } else {
@@ -487,37 +529,47 @@ fun RedMagicGameSpaceRoot(
                                 .background(if (active) modeAccent else Color.Transparent)
                                 .clickable {
                                     SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
+                                    onPointFeature("DOWN", null)
                                     activeBottomTab = tab
                                 }
-                                .padding(horizontal = 14.dp, vertical = 5.dp)
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Text(
                                 tab.label,
                                 color = if (active) Color(0xFF06070B) else Color(0xFFCBD5E1),
-                                fontSize = 9.sp,
+                                fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
+                                letterSpacing = 0.8.sp
                             )
                         }
                     }
+                    TopActionChip("MIC", Color(0xFF22C55E), false) {
+                        SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING); onPointFeature("DOWN", null); onStartVoiceInput()
+                    }
+                    TopActionChip("SONG", Color(0xFFF472B6), false) {
+                        SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME); onPointFeature("DOWN", null); onPlayQuickSong()
+                    }
+                    TopActionChip("MEM ${state.memories.size}", Color(0xFFC084FC), false) {
+                        SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK); onPointFeature("DOWN", null); onOpenStudio(3)
+                    }
                 }
 
-                // Bottom-right quick telemetry & hardware icons
+                // Bottom-right quick telemetry & SFX toggle
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     BottomTelemetryChip("RAM", "${state.telemetry.freeRamMb}M", Color(0xFF38BDF8))
                     BottomTelemetryChip("HZ", "${state.telemetry.refreshRateHz}", modeAccent)
                     BottomTelemetryChip("PING", if (state.telemetry.pingMs > 0) "${state.telemetry.pingMs}ms" else "--", if (state.telemetry.pingMs > 110) Color(0xFFFF3B5C) else Color(0xFF22C55E))
-                    BottomTelemetryChip("MODE", state.mode.title, modeAccent)
                     Box(
                         modifier = Modifier
                             .clip(chamfer(6.dp, 6.dp, 2.dp))
                             .background(if (sfxOn) modeAccent.copy(alpha = 0.22f) else Color(0x33FFFFFF))
                             .border(1.dp, if (sfxOn) modeAccent else RmBorderMuted, chamfer(6.dp, 6.dp, 2.dp))
                             .clickable {
+                                onPointFeature("DOWN", null)
                                 sfxOn = !sfxOn
                                 SciFiSfxEngine.enabled = sfxOn
                                 if (sfxOn) SciFiSfxEngine.play(ctx, SciFiSfx.TOGGLE_CLICK)
@@ -1102,13 +1154,14 @@ private fun RightLaunchDeck(
     onOpenAddGame: () -> Unit,
     onOpenEnergyCube: () -> Unit,
     onToggleHud: () -> Unit,
-    onToggleNetGuard: () -> Unit,
-    onToggleDnd: () -> Unit,
-    onCycleFootstep: () -> Unit,
-    onCycleCrosshair: () -> Unit,
+    onToggleRgbEdge: () -> Unit,
+    onToggleLiveGraph: () -> Unit,
+    onToggleAuxLine: () -> Unit,
+    onToggleCounter: () -> Unit,
     onToggle3DMika: () -> Unit,
     onRequestVision: () -> Unit,
     onOpenChat: () -> Unit,
+    onHelpFeature: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -1143,7 +1196,7 @@ private fun RightLaunchDeck(
             }
         }
 
-        // Quick 2x3 Hardware & Overlay Toggles
+        // Right-Wing Tactical Overlay & AI Controls (each with ? icon!)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1151,26 +1204,26 @@ private fun RightLaunchDeck(
                 .clip(chamfer(12.dp, 12.dp, 4.dp))
                 .background(RmSurface)
                 .border(1.dp, RmBorderMuted, chamfer(12.dp, 12.dp, 4.dp))
-                .padding(8.dp)
+                .padding(7.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text("QUICK OVERLAY & BOOST", color = accent, fontSize = 7.8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                ToggleTile("WING HUD", if (state.hudActive) "ON" else "OFF", state.hudActive, accent, Modifier.weight(1f), onToggleHud)
-                ToggleTile("NET GUARD", if (state.netGuardActive) "ON" else "OFF", state.netGuardActive, accent, Modifier.weight(1f), onToggleNetGuard)
+            Text("RIGHT CONTROLS", color = accent, fontSize = 7.2.sp, fontWeight = FontWeight.Black, letterSpacing = 0.9.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToggleTile("WING HUD", if (state.hudActive) "ON" else "OFF", state.hudActive, accent, Modifier.weight(1f), onHelp = { onHelpFeature("cockpit") }, onClick = onToggleHud)
+                ToggleTile("3D FLOAT", if (state.mika3DOverlayEnabled) "LIVE" else "OFF", state.mika3DOverlayEnabled, accent, Modifier.weight(1f), onHelp = { onHelpFeature("3d_mika") }, onClick = onToggle3DMika)
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                ToggleTile("DND SHIELD", if (state.dndActive) "ON" else "OFF", state.dndActive, accent, Modifier.weight(1f), onToggleDnd)
-                ToggleTile("EQ BOOST", when (state.footstepBoostLevel) { 1 -> "+6dB"; 2 -> "+12dB"; else -> "OFF" }, state.footstepBoostLevel > 0, accent, Modifier.weight(1f), onCycleFootstep)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToggleTile("LED EDGE", if (state.rgbEdgeGlow) "ON" else "OFF", state.rgbEdgeGlow, accent, Modifier.weight(1f), onHelp = { onHelpFeature("rgb_edge") }, onClick = onToggleRgbEdge)
+                ToggleTile("FPS GRAPH", if (state.liveGraphEnabled) "ON" else "OFF", state.liveGraphEnabled, accent, Modifier.weight(1f), onHelp = { onHelpFeature("live_graph") }, onClick = onToggleLiveGraph)
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                ToggleTile("PRO AIM", if (state.crosshairQuickHide) "HIDDEN" else state.crosshairStyle.label, state.crosshairStyle != CrosshairStyle.OFF && !state.crosshairQuickHide, accent, Modifier.weight(1f), onCycleCrosshair)
-                ToggleTile("3D FLOAT", if (state.mika3DOverlayEnabled) "LIVE" else "OFF", state.mika3DOverlayEnabled, accent, Modifier.weight(1f), onToggle3DMika)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToggleTile("AUX LINE", if (state.auxLineEnabled) "ON" else "OFF", state.auxLineEnabled, accent, Modifier.weight(1f), onHelp = { onHelpFeature("pro_aim") }, onClick = onToggleAuxLine)
+                ToggleTile("COUNTER", if (state.counterOverlayEnabled) "ON" else "OFF", state.counterOverlayEnabled, accent, Modifier.weight(1f), onHelp = { onHelpFeature("cockpit") }, onClick = onToggleCounter)
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                ToggleTile("AI VISION", if (state.visionActive) "LIVE" else "OFF", state.visionActive, Color(0xFF38BDF8), Modifier.weight(1f), onRequestVision)
-                ToggleTile("AI COACH", "CHAT", false, glow, Modifier.weight(1f), onOpenChat)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToggleTile("AI VISION", if (state.visionActive) "LIVE" else "OFF", state.visionActive, Color(0xFF38BDF8), Modifier.weight(1f), onHelp = { onHelpFeature("vision") }, onClick = onRequestVision)
+                ToggleTile("AI COACH", "CHAT", false, glow, Modifier.weight(1f), onHelp = { onHelpFeature("memory") }, onClick = onOpenChat)
             }
         }
 
@@ -1193,8 +1246,8 @@ private fun RightLaunchDeck(
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(selectedGame?.name ?: "Select Game", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${readiness.tierLabel} • ${state.mode.title}", color = accent, fontSize = 7.8.sp, fontWeight = FontWeight.Bold)
+                    Text(selectedGame?.name ?: "Select Game", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${readiness.tierLabel} • ${state.mode.title}", color = accent, fontSize = 7.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1238,19 +1291,37 @@ private fun ToggleTile(
     active: Boolean,
     accent: Color,
     modifier: Modifier,
+    onHelp: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val shape = chamfer(8.dp, 8.dp, 2.dp)
-    Column(
+    Row(
         modifier = modifier
             .clip(shape)
             .background(if (active) accent.copy(alpha = 0.24f) else Color(0x8810141E))
             .border(0.9.dp, if (active) accent else Color.White.copy(alpha = 0.14f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 7.dp, vertical = 6.dp)
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black, maxLines = 1)
-        Text(status, color = if (active) accent else RmTextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 7.4.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(status, color = if (active) accent else RmTextMuted, fontSize = 6.8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        if (onHelp != null) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .border(0.7.dp, accent.copy(alpha = 0.72f), CircleShape)
+                    .clickable(onClick = onHelp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("?", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            }
+        }
     }
 }
 
@@ -1764,6 +1835,15 @@ private fun PluginLibraryModal(
                                             fontSize = 7.2.sp,
                                             fontWeight = FontWeight.Black
                                         )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.10f))
+                                                .border(0.7.dp, accent.copy(alpha = 0.72f), CircleShape)
+                                                .clickable { onPointFeature(plugin.id) },
+                                            contentAlignment = Alignment.Center
+                                        ) { Text("?", color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black) }
                                     }
                                 }
                                 Text(plugin.description, color = Color(0xFFD1D5DB), fontSize = 7.6.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)

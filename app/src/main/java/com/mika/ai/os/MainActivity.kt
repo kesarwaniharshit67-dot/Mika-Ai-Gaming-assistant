@@ -333,6 +333,7 @@ class MainActivity : ComponentActivity() {
                     onToggleDashboard3D = { markUserActivity(); uiState.update { it.copy(mika3DModeOnDashboard = !it.mika3DModeOnDashboard) } },
                     onStartVoiceInput = { markUserActivity(); hapticTap(); startVoiceInput() },
                     onOpenUniverse = { universeInitialMode.value = "HUB"; showUniverseModal.value = true },
+                    onOpenFeatureInventory = { universeInitialMode.value = "FEATURES"; showUniverseModal.value = true },
                     onOpenStudio = { tab -> markUserActivity(); hapticTap(); studioTabIndex.intValue = tab; showChatDrawer.value = false; showAddGameDrawer.value = false; showStudioDrawer.value = true },
                     onCloseStudio = { showStudioDrawer.value = false },
                     onChangeStudioTab = { studioTabIndex.intValue = it },
@@ -527,6 +528,7 @@ class MainActivity : ComponentActivity() {
     private fun startTelemetryAndIdleLoop() {
         lifecycleScope.launch {
             var idleTriggered = false
+            var thermalWarned = false
             while (isActive) {
                 val ping = TelemetryMonitor.measurePingMs()
                 val t = withContext(Dispatchers.IO) { TelemetryMonitor.sampleFast(this@MainActivity, ping) }
@@ -536,18 +538,49 @@ class MainActivity : ComponentActivity() {
                     val hist = (st.tempHistory + t.batteryTempC).takeLast(14)
                     var nextPose = st.mika3DPose
                     var nextLine = st.mikaStatusLine
-                    if (idleMs > 9000L && !idleTriggered && !showChatDrawer.value && !showStudioDrawer.value) {
+                    var nextWire = st.activeWireTarget
+                    val isPointing = nextPose == Mika3DPose.POINT_LEFT || nextPose == Mika3DPose.POINT_RIGHT || nextPose == Mika3DPose.POINT_DOWN
+                    val isMediaTek = st.hardwareProfile.socLabel.contains("MediaTek", true)
+                    val warnThreshold = if (isMediaTek) 39.5f else 41.5f
+
+                    if (idleMs in 3500L..6999L && isPointing) {
+                        nextPose = Mika3DPose.STAND
+                        nextWire = ""
+                    }
+                    if (idleMs >= 7000L && !idleTriggered && !showChatDrawer.value && !showStudioDrawer.value) {
                         idleTriggered = true
                         nextPose = Mika3DPose.SLEEPY
-                        nextLine = "Yaaawn... ${st.userName}, so gaye kya? Mujhse baat karo ya game launch karo!"
-                        if (st.autonomousTalkEnabled) speakIfEnabled("${st.userName}, neend aa rahi hai mujhe! Kuch bolo ya game khele?")
-                    } else if (idleMs < 3000L) {
+                        MikaLiveBridge.emotionId.value = "SLEEPY"
+                        MikaLiveBridge.moodLabel.value = "Sleepy"
+                        val lines = listOf(
+                            "Yaaawn... ${st.userName}, neend aa rahi hai! Kuch bolo ya game start karein?",
+                            "Oye ${st.userName}, so gaye kya? ${st.aiName} bore ho rahi hai — ek joke sunau?",
+                            "${st.userName}, tap karo na ya koi song sunne ka mood hai?"
+                        )
+                        val pick = lines[((System.currentTimeMillis() / 1000L) % lines.size).toInt()]
+                        nextLine = pick
+                        if (st.autonomousTalkEnabled) speakIfEnabled(pick)
+                    } else if (idleMs < 2500L) {
                         idleTriggered = false
+                        if (MikaLiveBridge.emotionId.value == "SLEEPY") {
+                            MikaLiveBridge.emotionId.value = "JOY"
+                            MikaLiveBridge.moodLabel.value = "Happy & Ready"
+                        }
                     }
+
+                    if (t.batteryTempC >= warnThreshold && !thermalWarned) {
+                        thermalWarned = true
+                        nextLine = "${st.userName}, temp ${"%.1f".format(t.batteryTempC)}°C! ${if (isMediaTek) "MediaTek Mali guard: " else ""}Brightness kam ya ECO mode lagao!"
+                        if (st.autonomousTalkEnabled) speakIfEnabled(nextLine)
+                    } else if (t.batteryTempC < warnThreshold - 1.5f) {
+                        thermalWarned = false
+                    }
+
                     st.copy(
                         telemetry = t,
                         tempHistory = hist,
                         mika3DPose = nextPose,
+                        activeWireTarget = nextWire,
                         mikaStatusLine = nextLine,
                         hudActive = GameOverlayService.isRunning,
                         netGuardActive = NetGuardVpnService.isRunning,
@@ -555,7 +588,7 @@ class MainActivity : ComponentActivity() {
                         mikaModelLabel = MikaAiBrain.activeModelName
                     )
                 }
-                delay(2800L)
+                delay(2200L)
             }
         }
     }
@@ -584,8 +617,8 @@ class MainActivity : ComponentActivity() {
                 selectedGameProfile = PrefsStore.getGameProfile(this, pkg),
                 selectedGamePlaytimeMin = PrefsStore.getGamePlaytimeMinutes(this, pkg),
                 selectedGameFiberNotes = PrefsStore.getFiberNotes(this, pkg),
-                mika3DPose = Mika3DPose.POINT_RIGHT,
-                activeWireTarget = "RIGHT"
+                mika3DPose = Mika3DPose.POINT_LEFT,
+                activeWireTarget = "LEFT"
             )
         }
     }
@@ -613,8 +646,10 @@ class MainActivity : ComponentActivity() {
         MikaLiveBridge.headPatSignal.intValue += 1
         MikaLiveBridge.bondLevel.intValue += 1
         MikaLiveBridge.emotionId.value = "FUN"
+        MikaLiveBridge.moodLabel.value = "Loved (Head Pat)"
         SciFiSfxEngine.play(this, SciFiSfx.HEAD_PAT)
-        val msg = "Ehehe~ Commander! Head pat bahut accha laga! Bond Lv.${MikaLiveBridge.bondLevel.intValue} ho gaya!"
+        val u = PrefsStore.getUserName(this)
+        val msg = "Ehehe~ $u! Head pat bahut accha laga! Bond Lv.${MikaLiveBridge.bondLevel.intValue} ho gaya!"
         uiState.update { it.copy(mika3DPose = Mika3DPose.WAVE, mikaStatusLine = msg) }
         speakIfEnabled(msg, "headpat")
     }
@@ -623,13 +658,67 @@ class MainActivity : ComponentActivity() {
         act.songQuery?.let { q -> MikaAiBrain.launchOnlineSong(this, q) }
         act.settingCommand?.let { (key, on) ->
             when (key) {
+                "mode_eco" -> selectMode(PerformanceMode.ECO)
+                "mode_balance" -> selectMode(PerformanceMode.GT_PRO)
+                "mode_rise" -> selectMode(PerformanceMode.RISE)
+                "mode_diablo" -> selectMode(PerformanceMode.DIABLO)
                 "crosshair" -> { uiState.update { it.copy(crosshairStyle = if (on) CrosshairStyle.REDMAGIC_PLUS else CrosshairStyle.OFF) }; syncOverlayNow() }
+                "crosshair_hide" -> {
+                    val ec = uiState.value.energyCube.copy(crosshairQuickHide = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    uiState.update { it.copy(crosshairQuickHide = on, energyCube = ec) }
+                    syncOverlayNow()
+                }
+                "aux_line" -> {
+                    val ec = uiState.value.energyCube.copy(auxiliaryLineEnabled = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    uiState.update { it.copy(auxLineEnabled = on, energyCube = ec) }
+                    syncOverlayNow()
+                }
+                "counter" -> {
+                    val ec = uiState.value.energyCube.copy(counterOverlayEnabled = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    uiState.update { it.copy(counterOverlayEnabled = on, energyCube = ec) }
+                    syncOverlayNow()
+                }
+                "info_pill" -> {
+                    val ec = uiState.value.energyCube.copy(infoPillEnabled = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    uiState.update { it.copy(energyCube = ec) }
+                    syncOverlayNow()
+                }
                 "footstep" -> { val l = if (on) 2 else 0; PrefsStore.setFootstepLevel(this, l); uiState.update { it.copy(footstepBoostLevel = l) }; syncOverlayNow() }
                 "rgb" -> { PrefsStore.setRgbEdgeGlowEnabled(this, on); uiState.update { it.copy(rgbEdgeGlow = on) }; syncOverlayNow() }
                 "graph" -> { PrefsStore.setLiveGraphEnabled(this, on); uiState.update { it.copy(liveGraphEnabled = on) }; syncOverlayNow() }
                 "3dmika" -> { PrefsStore.setMika3DOverlayEnabled(this, on); uiState.update { it.copy(mika3DOverlayEnabled = on) }; syncOverlayNow() }
+                "voice" -> { PrefsStore.setVoiceEnabled(this, on); uiState.update { it.copy(mikaVoiceEnabled = on) } }
                 "dnd" -> toggleDnd()
                 "netguard" -> if (on != NetGuardVpnService.isRunning) toggleNetGuard()
+                "brightness_up", "brightness_down" -> if (Settings.System.canWrite(this)) {
+                    runCatching {
+                        val cur = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 140)
+                        val next = if (key == "brightness_up") (cur + 55).coerceAtMost(255) else (cur - 55).coerceAtLeast(25)
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, next)
+                    }
+                }
+                "volume_up", "volume_down" -> {
+                    val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                    am.adjustStreamVolume(
+                        android.media.AudioManager.STREAM_MUSIC,
+                        if (key == "volume_up") android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER,
+                        android.media.AudioManager.FLAG_SHOW_UI
+                    )
+                }
+                "fiber_save" -> {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim()
+                    val pkg = uiState.value.selectedGamePkg
+                    if (clip.isNotBlank() && pkg.isNotBlank()) {
+                        val merged = PrefsStore.appendFiberNote(this, pkg, clip)
+                        uiState.update { it.copy(selectedGameFiberNotes = merged) }
+                    }
+                }
             }
         }
     }

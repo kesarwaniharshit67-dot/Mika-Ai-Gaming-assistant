@@ -78,6 +78,8 @@ class GameOverlayService : Service() {
     private var auxLineView: View? = null
     private var counterView: View? = null
     private var bottomPillView: TextView? = null
+    private var huntSuggestionView: View? = null
+    private var pendingHuntSuggestionUntilMs: Long = 0L
     private var counterValue: Int = 0
     private var sessionMinutes: Int = 0
     private var breakAlerted: Boolean = false
@@ -463,16 +465,64 @@ class GameOverlayService : Service() {
             val frame = withContext(Dispatchers.Default) {
                 ScreenVisionService.grabLatestFrame()
             }
-            val tip = MikaAiBrain.analyzeLiveScreen(
+            val result = MikaAiBrain.analyzeLiveScreenStructured(
                 ctx = this@GameOverlayService,
                 frame = frame,
                 gameName = currentGameName,
                 telemetry = lastTelemetry
             )
             frame?.recycle()
-            showMikaCallout(tip, speak = PrefsStore.isVoiceEnabled(this@GameOverlayService))
+            showMikaCallout(result.message, speak = PrefsStore.isVoiceEnabled(this@GameOverlayService))
+            if (result.recommendHuntFilter && huntModeIdx == 0) {
+                pendingHuntSuggestionUntilMs = System.currentTimeMillis() + 18_000L
+                showHuntFilterPrompt()
+            }
             isScanning = false
         }
+    }
+
+    private fun dismissHuntSuggestion() {
+        huntSuggestionView?.let { runCatching { wm.removeView(it) } }
+        huntSuggestionView = null
+    }
+
+    private fun showHuntFilterPrompt() {
+        dismissHuntSuggestion()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = liquidGlassDrawable("#EB0E121D", "#CCF59E0B", 16)
+        }
+        val applyBtn = makeGlassButton("👁 APPLY HUNT FILTER", "#5522C55E") {
+            pendingHuntSuggestionUntilMs = 0L
+            huntModeIdx = 0
+            cycleHuntMode()
+            btnHuntMode?.text = huntLabel()
+            dismissHuntSuggestion()
+            showMikaCallout("Hunt Night Filter ON! Visibility clear!", speak = PrefsStore.isVoiceEnabled(this))
+        }
+        val skipBtn = makeGlassButton("✕", "#33FF3B5C") {
+            pendingHuntSuggestionUntilMs = 0L
+            dismissHuntSuggestion()
+        }
+        row.addView(applyBtn)
+        row.addView(skipBtn)
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(92)
+        }
+        huntSuggestionView = row
+        runCatching { wm.addView(row, lp) }
+        mainHandler.postDelayed({ dismissHuntSuggestion() }, 18_000L)
     }
 
     private fun showMikaCallout(message: String, speak: Boolean) {
@@ -1279,7 +1329,8 @@ class GameOverlayService : Service() {
             miniChatView,
             auxLineView,
             counterView,
-            bottomPillView
+            bottomPillView,
+            huntSuggestionView
         ).forEach { v -> v?.let { runCatching { wm.removeView(it) } } }
         edgeHandleView = null
         crosshairView = null
@@ -1296,6 +1347,7 @@ class GameOverlayService : Service() {
         auxLineView = null
         counterView = null
         bottomPillView = null
+        huntSuggestionView = null
     }
 
     override fun onDestroy() {
@@ -1823,9 +1875,13 @@ class GameOverlayService : Service() {
         fun askFromOverlay(q: String) {
             val clean = q.trim()
             if (clean.isEmpty()) return
+            if (checkPendingHuntConfirmation(clean)) {
+                logText.text = "You: $clean\n\n${PrefsStore.getAiName(this@GameOverlayService)}: Hunt Night Filter ON kar diya!"
+                return
+            }
             logText.text = "You: $clean\n\nMika: Soch rahi hoon..."
             scope.launch {
-                val t = TelemetryMonitor.sampleFast(this@GameOverlayService, 45)
+                val t = TelemetryMonitor.sampleFast(this@GameOverlayService, lastPingMs)
                 val act = MikaAiBrain.askSmartText(this@GameOverlayService, clean, t, currentGameName)
                 executeVoiceSideEffects(act)
                 val memTag = if (act.savedMemory != null) "\n[🧠 Saved to memory]" else ""
@@ -1840,7 +1896,7 @@ class GameOverlayService : Service() {
 
         // Quick Chips
         val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        chips.addView(makeGlassButton("Lag Fix", "#2238BDF8") { askFromOverlay("4GB RAM me abhi lag kam karne ke 2 quick steps batao") })
+        chips.addView(makeGlassButton("Lag Fix", "#2238BDF8") { askFromOverlay("lag kam karne ke 2 quick steps batao") })
         chips.addView(makeGlassButton("Sensi", "#22F472B6") { askFromOverlay("BGMI/FF ke liye best zero-recoil sensitivity batao") })
         chips.addView(makeGlassButton("👁 Scan", "#224ADE80") {
             closeInGameMiniChat()
@@ -1868,6 +1924,32 @@ class GameOverlayService : Service() {
                 logText.text = "Mika: Mic permission ke liye Mika AI app mein ek baar 🎤 dabakar Allow karo!"
                 return@makeGlassButton
             }
+            val useNativeGeminiAudio = PrefsStore.getAiProvider(this) == AiProvider.GEMINI && PrefsStore.getGeminiApiKey(this).isNotBlank()
+            if (!useNativeGeminiAudio && SpeechRecognizer.isRecognitionAvailable(this)) {
+                runCatching { overlaySpeechRecognizer?.destroy() }
+                overlaySpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                    setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: Bundle?) { logText.text = "🔴 Sun rahi hoon... bolo!" }
+                        override fun onBeginningOfSpeech() {}
+                        override fun onRmsChanged(rmsdB: Float) {}
+                        override fun onBufferReceived(buffer: ByteArray?) {}
+                        override fun onEndOfSpeech() {}
+                        override fun onError(error: Int) { logText.text = "Voice samajh nahi aayi — dobara bolo!" }
+                        override fun onResults(results: Bundle?) {
+                            val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                            if (spoken.isNotBlank()) askFromOverlay(spoken)
+                        }
+                        override fun onPartialResults(partialResults: Bundle?) {}
+                        override fun onEvent(eventType: Int, params: Bundle?) {}
+                    })
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                    }
+                    startListening(intent)
+                }
+                return@makeGlassButton
+            }
             if (isRecOverlay) {
                 MikaVoiceRecorder.stopEarly()
                 return@makeGlassButton
@@ -1881,7 +1963,7 @@ class GameOverlayService : Service() {
                     logText.text = "Mic se audio nahi mila — dobara try karo!"
                 } else {
                     logText.text = "Mika tumhari voice samajh rahi hai..."
-                    val t = TelemetryMonitor.sampleFast(this@GameOverlayService, 45)
+                    val t = TelemetryMonitor.sampleFast(this@GameOverlayService, lastPingMs)
                     val act = MikaAiBrain.askSmartAudio(this@GameOverlayService, wav, t, currentGameName)
                     executeVoiceSideEffects(act)
                     val memTag = if (act.savedMemory != null) "\n[🧠 Saved to memory]" else ""
@@ -1928,15 +2010,58 @@ class GameOverlayService : Service() {
         act.songQuery?.let { q -> MikaAiBrain.launchOnlineSong(this, q) }
         act.settingCommand?.let { (key, on) ->
             when (key) {
+                "mode_eco", "mode_balance", "mode_rise", "mode_diablo" -> {
+                    currentMode = when (key) {
+                        "mode_eco" -> PerformanceMode.ECO
+                        "mode_balance" -> PerformanceMode.GT_PRO
+                        "mode_rise" -> PerformanceMode.RISE
+                        else -> PerformanceMode.DIABLO
+                    }
+                    PrefsStore.setMode(this, currentMode)
+                    syncRgbEdgeGlow()
+                    syncBottomInfoPill()
+                    (edgeHandleView as? TextView)?.apply {
+                        text = "${currentMode.title.take(3)} ▸"
+                        background = liquidGlassDrawable("#CC0D1019", modeStrokeHex(), 12)
+                    }
+                }
                 "hunt" -> {
                     huntModeIdx = if (on) 0 else 2
                     cycleHuntMode()
                     btnHuntMode?.text = huntLabel()
+                    dismissHuntSuggestion()
                 }
                 "crosshair" -> {
                     currentCrosshairStyle = if (on) CrosshairStyle.REDMAGIC_PLUS else CrosshairStyle.OFF
                     updateCrosshairView()
                 }
+                "crosshair_hide" -> {
+                    val ec = PrefsStore.getEnergyCube(this).copy(crosshairQuickHide = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    btnCrossHide?.text = if (on) "SHOW" else "HIDE"
+                    updateCrosshairView()
+                }
+                "aux_line" -> {
+                    val ec = PrefsStore.getEnergyCube(this).copy(auxiliaryLineEnabled = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    syncAuxLineOverlay()
+                }
+                "counter" -> {
+                    val ec = PrefsStore.getEnergyCube(this).copy(counterOverlayEnabled = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    syncCounterOverlay()
+                }
+                "info_pill" -> {
+                    val ec = PrefsStore.getEnergyCube(this).copy(infoPillEnabled = on)
+                    PrefsStore.saveEnergyCube(this, ec)
+                    syncBottomInfoPill()
+                }
+                "timer" -> {
+                    if (on && stopwatchView == null) toggleStopwatch()
+                    else if (!on && stopwatchView != null) toggleStopwatch()
+                }
+                "touch_lock" -> if (on) showTouchShield() else { touchShieldView?.let { runCatching { wm.removeView(it) } }; touchShieldView = null }
+                "afk_dim" -> if (on) showAfkDimmer() else { afkDimView?.let { runCatching { wm.removeView(it) } }; afkDimView = null }
                 "footstep" -> {
                     footstepBoostLevel = if (on) 1 else 2
                     cycleFootstepBoost()
@@ -1955,14 +2080,52 @@ class GameOverlayService : Service() {
                     PrefsStore.setMika3DOverlayEnabled(this, on)
                     syncMika3DOverlay()
                 }
+                "voice" -> {
+                    PrefsStore.setVoiceEnabled(this, on)
+                    btnVoice?.text = if (on) "🔊 ON" else "🔇 OFF"
+                }
                 "netguard" -> {
                     if (on != NetGuardVpnService.isRunning) toggleNetGuardFromDock()
                 }
                 "dnd" -> {
                     toggleDndFromDock()
                 }
+                "brightness_up", "brightness_down" -> if (Settings.System.canWrite(this)) {
+                    runCatching {
+                        val cur = Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 140)
+                        val next = if (key == "brightness_up") (cur + 55).coerceAtMost(255) else (cur - 55).coerceAtLeast(25)
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, next)
+                    }
+                }
+                "volume_up", "volume_down" -> {
+                    val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    am.adjustStreamVolume(
+                        AudioManager.STREAM_MUSIC,
+                        if (key == "volume_up") AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                        0
+                    )
+                }
+                "fiber_save" -> {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim()
+                    if (clip.isNotBlank()) PrefsStore.appendFiberNote(this, currentGamePkg, clip)
+                }
             }
         }
+    }
+
+    private fun checkPendingHuntConfirmation(spokenOrTyped: String): Boolean {
+        if (System.currentTimeMillis() <= pendingHuntSuggestionUntilMs && TacticalAudioAnalyzer.isAffirmativeFilterReply(spokenOrTyped)) {
+            pendingHuntSuggestionUntilMs = 0L
+            huntModeIdx = 0
+            cycleHuntMode()
+            btnHuntMode?.text = huntLabel()
+            dismissHuntSuggestion()
+            showMikaCallout("Done ${PrefsStore.getUserName(this)}! Hunt Night Filter ON!", speak = PrefsStore.isVoiceEnabled(this))
+            return true
+        }
+        return false
     }
 
 }

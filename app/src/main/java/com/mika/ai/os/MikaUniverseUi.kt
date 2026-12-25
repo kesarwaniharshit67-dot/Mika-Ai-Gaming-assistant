@@ -366,8 +366,19 @@ private fun FeatureInventoryExplorerView(accent: Color, aiName: String, onAskLiv
                             Text("#${f.id} ${f.name}", color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                             Text("${f.category} • ${f.whatItDoes}", color = Color(0xFF94A3B8), fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(f.status.badgeHex).copy(alpha = 0.2f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                            Text(f.status.label, color = Color(f.status.badgeHex), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(f.status.badgeHex).copy(alpha = 0.2f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                                Text(f.status.label, color = Color(f.status.badgeHex), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(accent.copy(alpha = 0.22f))
+                                    .border(0.8.dp, accent, RoundedCornerShape(10.dp))
+                                    .clickable { activeFeature = f },
+                                contentAlignment = Alignment.Center
+                            ) { Text("?", color = accent, fontSize = 9.5.sp, fontWeight = FontWeight.Black) }
                         }
                     }
                 }
