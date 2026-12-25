@@ -278,7 +278,7 @@ object MikaAiBrain {
 
     fun parseSongRequest(text: String): String? {
         val t = text.lowercase()
-        val triggers = listOf("song", "gaana", "gana", "music", "sunao", "baja", "play ")
+        val triggers = listOf("song", "gaana", "gana", "music", "phonk", "sunao", "baja", "play ")
         if (triggers.none { t.contains(it) }) return null
         if (t.contains("sad song") || t.contains("sad gaana")) return "hindi sad song"
         if (t.contains("bhojpuri")) return "trending bhojpuri song"
