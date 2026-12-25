@@ -8,7 +8,14 @@ import android.graphics.Bitmap
 import android.net.TrafficStats
 import android.net.Uri
 import android.os.Build
+import android.app.WallpaperManager
+import android.content.ComponentName
 import android.widget.Toast
+import com.mika.ai.core.character.MikaLiveWallpaperService
+import com.mika.ai.core.uipcb.HapticPattern
+import com.mika.ai.core.uipcb.SciFiSfx
+import com.mika.ai.core.uipcb.SciFiSfxEngine
+import com.mika.ai.feature.ecosystem.MoraCareAlertsEngine
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -156,6 +163,7 @@ fun MikaUniverseHubModal(
                         UniverseModule.MINI_MODE.id -> MikaMiniModeScreen(state, accent, onRefreshMainState)
                         UniverseModule.DEVELOPER_MODE.id -> MikaDeveloperModeScreen(state, accent, onSpeak)
                         UniverseModule.PLUGIN_SYSTEM.id -> MikaPluginSystemScreen(accent)
+                        UniverseModule.MORA_SUITE.id -> MoraDailyLifeAndSfxScreen(accent)
                     }
                 }
             }
@@ -1174,4 +1182,69 @@ private fun MikaPluginSystemScreen(accent: Color) {
 private fun copyToClipboard(ctx: Context, label: String, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+// === SECTION 12 & 13: MORA DAILY LIFE SUITE + SCI-FI SFX & HAPTICS MIXER ===
+@Composable
+private fun MoraDailyLifeAndSfxScreen(accent: Color) {
+    val ctx = LocalContext.current
+    var care by remember { mutableStateOf(MoraCareAlertsEngine.load(ctx)) }
+    var sfxOn by remember { mutableStateOf(SciFiSfxEngine.enabled) }
+    var hapticsOn by remember { mutableStateOf(SciFiSfxEngine.hapticsEnabled) }
+    var sfxVol by remember { mutableStateOf(SciFiSfxEngine.volume) }
+
+    Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.weight(0.52f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("✨ MORA DAILY LIFE & IMMERSION SUITE", color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.Black)
+            Button(
+                onClick = {
+                    SciFiSfxEngine.play(ctx, SciFiSfx.HOLOGRAM_PING, HapticPattern.TICK)
+                    val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                        putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(ctx, MikaLiveWallpaperService::class.java))
+                    }
+                    runCatching { ctx.startActivity(i) }.onFailure { Toast.makeText(ctx, "Live Wallpaper picker unavailable on this launcher.", Toast.LENGTH_SHORT).show() }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF040814)),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("🖼️ SET MIKA 3D LIVE WALLPAPER", fontSize = 10.sp, fontWeight = FontWeight.Black) }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(
+                    onClick = { ctx.startActivity(Intent(ctx, EnergyChargingPodActivity::class.java)) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B), contentColor = Color.White),
+                    modifier = Modifier.weight(1f)
+                ) { Text("⚡ PREVIEW CHARGING POD", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                Button(
+                    onClick = { ctx.startActivity(Intent(ctx, MikaAwakeningAlarmActivity::class.java)) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B), contentColor = Color.White),
+                    modifier = Modifier.weight(1f)
+                ) { Text("⏰ PREVIEW 3D ALARM", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Auto-Launch Energy Pod on Plug-In", color = Color.White, fontSize = 10.sp)
+                Switch(checked = care.chargingPodEnabled, onCheckedChange = { care = care.copy(chargingPodEnabled = it); MoraCareAlertsEngine.save(ctx, care) })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("100% Full-Charge Voice Alert", color = Color.White, fontSize = 10.sp)
+                Switch(checked = care.fullChargeVoiceAlert, onCheckedChange = { care = care.copy(fullChargeVoiceAlert = it); MoraCareAlertsEngine.save(ctx, care) })
+            }
+            Text("Care Alert Thresholds: Low Battery <= ${care.lowBatteryAlertPct}% • Break Reminder >= ${care.longSessionMinutes}m", color = Color(0xFF94A3B8), fontSize = 9.sp)
+        }
+
+        Column(modifier = Modifier.weight(0.48f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0xFF081024)).padding(9.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("🔊 SCI-FI SFX & TACTILE HAPTICS", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SmallCyberPill(if (sfxOn) "SFX: ON" else "SFX: MUTED", sfxOn, accent) { sfxOn = !sfxOn; SciFiSfxEngine.enabled = sfxOn }
+                SmallCyberPill(if (hapticsOn) "HAPTICS: ON" else "HAPTICS: OFF", hapticsOn, accent) { hapticsOn = !hapticsOn; SciFiSfxEngine.hapticsEnabled = hapticsOn }
+            }
+            Slider(value = sfxVol, onValueChange = { sfxVol = it; SciFiSfxEngine.volume = it }, valueRange = 0f..1f, modifier = Modifier.height(28.dp))
+            Text("TAP TO TEST PROCEDURAL CYBER-MECHA SFX:", color = Color(0xFF94A3B8), fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+            SciFiSfx.values().forEach { sfx ->
+                SmallCyberPill("▶ ${sfx.label}", false, accent) {
+                    SciFiSfxEngine.play(ctx, sfx, if (sfx == SciFiSfx.IGNITION) HapticPattern.IGNITION else HapticPattern.TICK)
+                }
+            }
+        }
+    }
 }

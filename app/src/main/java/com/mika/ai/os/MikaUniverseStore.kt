@@ -36,7 +36,8 @@ enum class UniverseModule(
     CLOUD_SYNC("cloud_sync", "Cloud Sync", "Selective Bundle Sync (Zero Keys)", "System", "☁️", FeatureStatus.IMPLEMENTED, "Outfits, Personality, Memory, Widgets aur Routines ko portable JSON bundle ya custom HTTPS endpoint par sync karo — API keys kabhi export nahi hoti."),
     MINI_MODE("mini_mode", "Mini Mode", "Low-Resource 4GB RAM & Battery Engine", "System", "🔋", FeatureStatus.IMPLEMENTED, "Static/2.5D/3D render tiers aur 4 Battery Modes — entry-level phone par ultra smooth performance ke liye."),
     DEVELOPER_MODE("dev_mode", "Developer Mode", "Redacted API Logs & Subsystem Tests", "System", "🛠️", FeatureStatus.IMPLEMENTED, "Live API latency, error logs (keys auto-redacted), permission audit, hardware ABI inspector aur 1-tap self-tests."),
-    PLUGIN_SYSTEM("plugins", "Plugin System", "Sandboxed Declarative Extensions", "System", "🔌", FeatureStatus.IMPLEMENTED, "Safe manifest-based plugins enable/disable ya import karo — zero untrusted code execution.")
+    PLUGIN_SYSTEM("plugins", "Plugin System", "Sandboxed Declarative Extensions", "System", "🔌", FeatureStatus.IMPLEMENTED, "Safe manifest-based plugins enable/disable ya import karo — zero untrusted code execution."),
+    MORA_SUITE("mora_suite", "Mora Life & SFX", "Live Wallpaper, Charging Pod, Alarm & SFX", "Companion", "✨", FeatureStatus.IMPLEMENTED, "Interactive 3D Live Wallpaper, Energy Charging Pod, Mika Awakening Alarm, Care Alerts aur Sci-Fi SFX/Haptics Mixer.")
 }
 
 // === 24.1 MIKA KNOWLEDGE ===

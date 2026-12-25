@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <queries>
@@ -77,6 +78,43 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <activity
+            android:name=".EnergyChargingPodActivity"
+            android:exported="false"
+            android:theme="@style/Theme.LavaTurbo" />
+
+        <activity
+            android:name=".MikaAwakeningAlarmActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.LavaTurbo" />
+
+        <receiver
+            android:name="com.mika.ai.feature.ecosystem.ChargingPodReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="com.mika.ai.feature.ecosystem.MikaAlarmReceiver"
+            android:exported="false" />
+
+        <service
+            android:name="com.mika.ai.core.character.MikaLiveWallpaperService"
+            android:exported="true"
+            android:label="Mika AI Live Wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/mika_wallpaper" />
         </service>
     </application>
 </manifest>
