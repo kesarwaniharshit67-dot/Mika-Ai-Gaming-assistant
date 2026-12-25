@@ -53,6 +53,9 @@ fun MikaUniverseHubModal(
     state: TurboUiState,
     accent: Color,
     initialMode: String, // "HUB" or "FEATURES"
+    activeOutfitId: String,
+    filamentModelVersion: Int,
+    onSelectOutfit: (String) -> Unit,
     capturedCameraBitmap: Bitmap?,
     cameraPermissionGranted: Boolean,
     onImportGlbModel: () -> Unit,
@@ -151,7 +154,7 @@ fun MikaUniverseHubModal(
                         UniverseModule.HUD.id -> MikaHudScreen(state, accent)
                         UniverseModule.WIDGET_STUDIO.id -> MikaWidgetStudioScreen(state, accent, onAskMikaText)
                         UniverseModule.PERSONALITY_STUDIO.id -> MikaPersonalityStudioScreen(accent)
-                        UniverseModule.OUTFIT_STUDIO.id -> MikaOutfitStudioScreen(accent, onImportGlbModel, onRefreshMainState)
+                        UniverseModule.OUTFIT_STUDIO.id -> MikaOutfitStudioScreen(accent, activeOutfitId, filamentModelVersion, onSelectOutfit, onImportGlbModel, onRefreshMainState)
                         UniverseModule.MEMORY_TIMELINE.id -> MikaMemoryTimelineScreen(state, accent, onRefreshMainState)
                         UniverseModule.SMART_ROUTINE.id -> MikaSmartRoutineScreen(accent, onRefreshMainState)
                         UniverseModule.FOCUS_MODE.id -> MikaFocusModeScreen(accent, onSpeak)
@@ -705,7 +708,7 @@ private fun TraitSlider(label: String, value: Float, accent: Color, onChange: (F
 
 // === 24.5 MIKA OUTFIT STUDIO ===
 @Composable
-private fun MikaOutfitStudioScreen(accent: Color, onImportGlbModel: () -> Unit, onRefresh: () -> Unit) {
+private fun MikaOutfitStudioScreen(accent: Color, activeOutfitId: String, filamentModelVersion: Int, onSelectOutfit: (String) -> Unit, onImportGlbModel: () -> Unit, onRefresh: () -> Unit) {
     val ctx = LocalContext.current
     var cfg by remember { mutableStateOf(OutfitStudioStore.load(ctx)) }
 
@@ -715,7 +718,11 @@ private fun MikaOutfitStudioScreen(accent: Color, onImportGlbModel: () -> Unit, 
                 Text("3D FILAMENT / VRM & OUTFIT STUDIO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
                 SmallCyberPill("IMPORT .GLB / .VRM", true, Color(0xFF00F0FF)) { onImportGlbModel() }
                 if (FilamentModelStore.hasCustomModel(ctx)) {
-                    SmallCyberPill("RESET RIG", false, Color(0xFFFF3B5C)) { FilamentModelStore.clearCustomModel(ctx); onRefresh() }
+                    SmallCyberPill("RESET RIG", false, Color(0xFFFF3B5C)) {
+                        FilamentModelStore.clearCustomModel(ctx)
+                        onSelectOutfit("casual")
+                        onRefresh()
+                    }
                 }
             }
             SmallCyberPill("🎲 RANDOMIZE LOOK", true, accent) {
@@ -752,10 +759,28 @@ private fun MikaOutfitStudioScreen(accent: Color, onImportGlbModel: () -> Unit, 
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             OutfitStudioStore.accessories.forEach { a -> SmallCyberPill(a, cfg.accessory == a, accent) { cfg = cfg.copy(accessory = a); OutfitStudioStore.save(ctx, cfg); onRefresh() } }
         }
-        if (FilamentModelStore.hasCustomModel(ctx)) {
-            Box(modifier = Modifier.fillMaxWidth().height(175.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF050A18)).border(1.2.dp, accent, RoundedCornerShape(14.dp))) {
-                FilamentMika3DView(modelFile = FilamentModelStore.getCustomModelFile(ctx), modifier = Modifier.fillMaxSize())
+        Text("BUILT-IN 3D ANIME OUTFITS (FILAMENT 1.57.1)", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            FilamentModelStore.bundledOutfits.forEach { outfit ->
+                SmallCyberPill(outfit.label, activeOutfitId == outfit.id, accent) {
+                    onSelectOutfit(outfit.id)
+                    onRefresh()
+                }
             }
+            if (FilamentModelStore.hasCustomModel(ctx)) {
+                SmallCyberPill("CUSTOM .GLB", activeOutfitId == FilamentModelStore.CUSTOM_OUTFIT_ID, Color(0xFF00F0FF)) {
+                    onSelectOutfit(FilamentModelStore.CUSTOM_OUTFIT_ID)
+                    onRefresh()
+                }
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF050A18)).border(1.2.dp, accent, RoundedCornerShape(14.dp))) {
+            FilamentMika3DView(
+                outfitId = activeOutfitId,
+                poseId = "WAVE",
+                modelVersion = filamentModelVersion,
+                modifier = Modifier.fillMaxSize()
+            )
         }
         Text("Active Look: ${cfg.hairstyle} • ${cfg.outfitStyle} • ${cfg.accessory}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }

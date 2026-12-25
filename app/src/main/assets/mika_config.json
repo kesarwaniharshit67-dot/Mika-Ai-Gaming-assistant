@@ -1,0 +1,305 @@
+{
+  "name": "Mika",
+  "greeting": "Namaste {user}! Main {name} hoon.",
+  "sleepLine": "{user}, main sone lagi… Zzz",
+  "wakeLine": "Uff, aankh lag gayi thi! Bolo {user}?",
+  "model": "model.glb",
+  "voice": {
+    "on": true,
+    "lang": "hi-IN",
+    "pitch": 1.4,
+    "rate": 1
+  },
+  "sleepAfterSeconds": 12,
+  "autoMoves": true,
+  "startLook": 0,
+  "looks": [
+    {
+      "name": "Mika lavender",
+      "hair": [
+        "#b79cff",
+        "#4fd6d6"
+      ],
+      "top": "#ffffff",
+      "bottom": "#2b3a78",
+      "shoes": "#9ff0ff"
+    },
+    {
+      "name": "Gamer",
+      "hair": [
+        "#ff8fc7",
+        "#8d7bff"
+      ],
+      "top": "#b69cff",
+      "bottom": "#232848",
+      "shoes": "#ffffff"
+    },
+    {
+      "name": "Festive",
+      "hair": [
+        "#5a2b23",
+        "#b4603c"
+      ],
+      "top": "#13918f",
+      "bottom": "#f7f0dc",
+      "shoes": "#e8b04a"
+    },
+    {
+      "name": "Night",
+      "hair": [
+        "#8aa6ff",
+        "#d9b8ff"
+      ],
+      "top": "#cbbcff",
+      "bottom": "#b7a8f0",
+      "shoes": "#ffffff"
+    },
+    {
+      "name": "Original",
+      "hair": null
+    }
+  ],
+  "jokes": [
+    "Teacher: homework kahan hai? Student: cloud par hai sir. Teacher: to baarish ka wait karun?",
+    "Phone ne charger se kaha: tumhare bina meri zindagi low hai.",
+    "Gamer se pucha neend kab aati hai? Bola: jab match ke beech net chala jaye."
+  ],
+  "commands": [
+    {
+      "words": [
+        "outfit",
+        "kapde",
+        "dress"
+      ],
+      "action": "outfit"
+    },
+    {
+      "words": [
+        "baith",
+        "sit"
+      ],
+      "action": "sit"
+    },
+    {
+      "words": [
+        "khadi",
+        "khada",
+        "stand",
+        "utho"
+      ],
+      "action": "stand"
+    },
+    {
+      "words": [
+        "peeche",
+        "piche",
+        "back"
+      ],
+      "action": "back"
+    },
+    {
+      "words": [
+        "saamne",
+        "samne",
+        "aage",
+        "front"
+      ],
+      "action": "front"
+    },
+    {
+      "words": [
+        "dance",
+        "nacho",
+        "naach"
+      ],
+      "action": "dance"
+    },
+    {
+      "words": [
+        "wave",
+        "hello",
+        "namaste",
+        "hi"
+      ],
+      "action": "wave"
+    },
+    {
+      "words": [
+        "jump",
+        "kood",
+        "uchhlo"
+      ],
+      "action": "jump"
+    },
+    {
+      "words": [
+        "bow",
+        "salaam",
+        "jhuko"
+      ],
+      "action": "bow"
+    },
+    {
+      "words": [
+        "stretch",
+        "angdai"
+      ],
+      "action": "stretch"
+    },
+    {
+      "words": [
+        "chalo",
+        "walk",
+        "ghoomo"
+      ],
+      "action": "walk"
+    },
+    {
+      "words": [
+        "spin",
+        "ghumo"
+      ],
+      "action": "spin"
+    },
+    {
+      "words": [
+        "joke",
+        "chutkula",
+        "hasa"
+      ],
+      "action": "joke"
+    },
+    {
+      "words": [
+        "style",
+        "rang",
+        "colour"
+      ],
+      "action": "style"
+    },
+    {
+      "words": [
+        "mood"
+      ],
+      "action": "mood"
+    },
+    {
+      "words": [
+        "so jao",
+        "sleep"
+      ],
+      "action": "sleep"
+    }
+  ],
+  "buttons": [
+    {
+      "side": "l",
+      "label": "Boost",
+      "help": "Game Boost phone ko gaming ke liye set karne mein madad karega. Demo mein sirf dikhaya gaya hai.",
+      "action": "say",
+      "say": "Boost mode! (demo)"
+    },
+    {
+      "side": "l",
+      "label": "Voice",
+      "help": "Voice se aap mujhse baat karenge. Abhi neeche type karo.",
+      "action": "say",
+      "say": "Neeche box mein likho, main sunungi."
+    },
+    {
+      "side": "l",
+      "label": "Memory",
+      "help": "Memory mein main aapki pasand yaad rakhungi. Demo mein sirf naam yaad rehta hai.",
+      "action": "say",
+      "say": "Aapka naam mujhe yaad rahega."
+    },
+    {
+      "side": "r",
+      "label": "Mood",
+      "help": "Mood dabao aur mere expressions dekho.",
+      "action": "mood",
+      "say": ""
+    },
+    {
+      "side": "r",
+      "label": "Music",
+      "help": "Music se aap gaane chalwa sakoge. Demo mein gaana nahi chalta.",
+      "action": "say",
+      "say": "Gaana asli app mein chalega."
+    },
+    {
+      "side": "r",
+      "label": "Style",
+      "help": "Style se mere baal aur kapdon ke rang badalte hain.",
+      "action": "style",
+      "say": ""
+    },
+    {
+      "side": "r",
+      "label": "Outfit",
+      "help": "Outfit dabao aur main kapde badal lungi. Pehli baar load hone mein thoda time lagta hai.",
+      "action": "outfit",
+      "say": ""
+    },
+    {
+      "side": "bottom",
+      "label": "Dance",
+      "help": "Dance dabao aur main nachungi.",
+      "action": "dance",
+      "say": ""
+    },
+    {
+      "side": "bottom",
+      "label": "Wave",
+      "help": "Main haath hilakar hello bolungi.",
+      "action": "wave",
+      "say": ""
+    },
+    {
+      "side": "bottom",
+      "label": "Chalo",
+      "help": "Main thoda chal kar dikhaungi.",
+      "action": "walk",
+      "say": ""
+    },
+    {
+      "side": "bottom",
+      "label": "Joke",
+      "help": "Joke dabao aur main hasaungi.",
+      "action": "joke",
+      "say": ""
+    },
+    {
+      "side": "bottom",
+      "label": "Baitho",
+      "help": "Isse main baith ya khadi ho jaungi.",
+      "action": "sit",
+      "say": ""
+    },
+    {
+      "side": "bottom",
+      "label": "Ghumo",
+      "help": "Isse main peeche mud jaungi ya wapas aaungi.",
+      "action": "turn",
+      "say": ""
+    }
+  ],
+  "outfits": [
+    {
+      "name": "Casual",
+      "file": "model.glb"
+    },
+    {
+      "name": "Princess",
+      "file": "princess.glb"
+    },
+    {
+      "name": "White dress",
+      "file": "whitedress.glb"
+    },
+    {
+      "name": "Gothic",
+      "file": "gothic.glb"
+    }
+  ]
+}

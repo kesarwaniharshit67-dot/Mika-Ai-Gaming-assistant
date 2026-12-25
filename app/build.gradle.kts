@@ -53,6 +53,9 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        noCompress += listOf("glb", "vrm", "ktx", "filamat")
+    }
 }
 
 dependencies {

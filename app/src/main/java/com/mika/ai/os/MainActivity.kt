@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
     private var capturedCameraBitmap = mutableStateOf<android.graphics.Bitmap?>(null)
     private var cameraPermissionGranted = mutableStateOf(false)
     private var filamentModelVersion = mutableIntStateOf(0)
+    private var activeFilamentOutfitId = mutableStateOf("casual")
 
     private val glbModelPickerLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -128,6 +129,8 @@ class MainActivity : ComponentActivity() {
                     contentResolver.openInputStream(uri)?.use { input ->
                         dest.outputStream().use { out -> input.copyTo(out) }
                     }
+                    FilamentModelStore.setActiveOutfitId(this, FilamentModelStore.CUSTOM_OUTFIT_ID)
+                    activeFilamentOutfitId.value = FilamentModelStore.CUSTOM_OUTFIT_ID
                     filamentModelVersion.intValue += 1
                     Toast.makeText(this, "3D Filament .GLB/.VRM Avatar Loaded!", Toast.LENGTH_LONG).show()
                 }.onFailure {
@@ -194,6 +197,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         mikaVoice = MikaVoice(this)
 
+        activeFilamentOutfitId.value = FilamentModelStore.getActiveOutfitId(this)
         val hw = DeviceAutoOptimizer.detectAndOptimize(this)
         val aiName = PrefsStore.getAiName(this)
         val userName = PrefsStore.getUserName(this)
@@ -245,6 +249,16 @@ class MainActivity : ComponentActivity() {
             ) {
                 MikaAiHomeRoot(
                     state = state,
+                    activeOutfitId = activeFilamentOutfitId.value,
+                    filamentModelVersion = filamentModelVersion.intValue,
+                    onSelectOutfit = { id ->
+                        markUserActivity()
+                        hapticTap()
+                        FilamentModelStore.setActiveOutfitId(this@MainActivity, id)
+                        activeFilamentOutfitId.value = id
+                        val label = FilamentModelStore.bundledOutfits.firstOrNull { it.id == id }?.label ?: "CUSTOM"
+                        uiState.update { it.copy(mika3DPose = Mika3DPose.WAVE, mikaStatusLine = "3D Outfit switched to $label! Kaisa lag raha hai?") }
+                    },
                     showStudio = showStudioDrawer.value,
                     studioTab = studioTabIndex.intValue,
                     showChat = showChatDrawer.value,
@@ -352,6 +366,12 @@ class MainActivity : ComponentActivity() {
                         state = state,
                         accent = accentColor,
                         initialMode = universeInitialMode.value,
+                        activeOutfitId = activeFilamentOutfitId.value,
+                        filamentModelVersion = filamentModelVersion.intValue,
+                        onSelectOutfit = { id ->
+                            FilamentModelStore.setActiveOutfitId(this@MainActivity, id)
+                            activeFilamentOutfitId.value = id
+                        },
                         capturedCameraBitmap = capturedCameraBitmap.value,
                         cameraPermissionGranted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED || cameraPermissionGranted.value,
                         onImportGlbModel = { glbModelPickerLauncher.launch(arrayOf("application/octet-stream", "model/gltf-binary", "*/*")) },
@@ -713,6 +733,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MikaAiHomeRoot(
     state: TurboUiState,
+    activeOutfitId: String,
+    filamentModelVersion: Int,
+    onSelectOutfit: (String) -> Unit,
     showStudio: Boolean,
     studioTab: Int,
     showChat: Boolean,
@@ -866,41 +889,19 @@ private fun MikaAiHomeRoot(
                     glassOpacity = (state.glassOpacity - 0.10f).coerceAtLeast(0.45f),
                     radiusDp = 22.dp
                 ) {
-                    var dragRotX by remember { mutableStateOf(0f) }
-                    var dragRotY by remember { mutableStateOf(0f) }
                     Column(modifier = Modifier.fillMaxSize().padding(7.dp)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .pointerInput(Unit) {
-                                    detectDragGestures(
-                                        onDragEnd = { dragRotX = 0f; dragRotY = 0f },
-                                        onDragCancel = { dragRotX = 0f; dragRotY = 0f }
-                                    ) { change, amt ->
-                                        change.consume()
-                                        dragRotY = amt.x
-                                        dragRotX = amt.y
-                                    }
-                                }
-                                .clickable(onClick = onTapMika)
+                                .let { if (state.mika3DModeOnDashboard) it else it.clickable(onClick = onTapMika) }
                         ) {
                             if (state.mika3DModeOnDashboard) {
-                                AndroidView(
-                                    factory = { c ->
-                                        Mika3DCharacterView(c).apply {
-                                            setAppearance(state.mika3DAppearance)
-                                            setPose(state.mika3DPose)
-                                        }
-                                    },
-                                    update = { v ->
-                                        v.setAppearance(state.mika3DAppearance)
-                                        v.setPose(state.mika3DPose)
-                                        if (dragRotY != 0f || dragRotX != 0f) {
-                                            v.nudgeOrbit(dragRotY, dragRotX)
-                                            dragRotY = 0f; dragRotX = 0f
-                                        }
-                                    },
+                                FilamentMika3DView(
+                                    outfitId = activeOutfitId,
+                                    poseId = state.mika3DPose.id,
+                                    modelVersion = filamentModelVersion,
+                                    onTapModel = onTapMika,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
@@ -933,6 +934,39 @@ private fun MikaAiHomeRoot(
                         }
 
                         Spacer(Modifier.height(4.dp))
+                        // 1-Tap 3D Outfit Switcher (4 Built-in VRoid .GLB Outfits + Custom)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilamentModelStore.bundledOutfits.forEach { outfit ->
+                                val sel = activeOutfitId == outfit.id
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(if (sel) accent.copy(alpha = 0.34f) else Color(0x99060B16))
+                                        .border(1.dp, if (sel) accent else Color.White.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
+                                        .clickable { onSelectOutfit(outfit.id) }
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Text(outfit.label, color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                            if (FilamentModelStore.hasCustomModel(ctx)) {
+                                val sel = activeOutfitId == FilamentModelStore.CUSTOM_OUTFIT_ID
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(if (sel) Color(0xFF00F0FF).copy(alpha = 0.32f) else Color(0x99060B16))
+                                        .border(1.dp, if (sel) Color(0xFF00F0FF) else Color.White.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
+                                        .clickable { onSelectOutfit(FilamentModelStore.CUSTOM_OUTFIT_ID) }
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Text("CUSTOM", color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
                         // Quick 3D Pose Strip directly under Center Mika
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("🪑" to Mika3DPose.SIT, "↩" to Mika3DPose.TURN_BACK, "👋" to Mika3DPose.WAVE, "💃" to Mika3DPose.DANCE, "🧍" to Mika3DPose.STAND).forEach { (ic, p) ->
