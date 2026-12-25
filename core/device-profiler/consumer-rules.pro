@@ -1,1 +1,1 @@
-# Keep public module contracts
+# Keep public module APIs

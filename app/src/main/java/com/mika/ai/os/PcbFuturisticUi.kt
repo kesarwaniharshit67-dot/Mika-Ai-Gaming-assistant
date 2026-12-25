@@ -77,7 +77,7 @@ fun extractDominantIconColor(drawable: Drawable?, fallback: Color): Color {
 }
 
 fun pcbPanelShape(themeStyle: UiThemeStyle, radiusDp: Dp = 18.dp): Shape = when (themeStyle) {
-    UiThemeStyle.PCB_GLOSSY -> CutCornerShape(topStart = radiusDp, topEnd = 6.dp, bottomEnd = radiusDp, bottomStart = 6.dp)
+    UiThemeStyle.PCB_GLOSSY, UiThemeStyle.MECHA_OVERDRIVE -> CutCornerShape(topStart = radiusDp, topEnd = 6.dp, bottomEnd = radiusDp, bottomStart = 6.dp)
     UiThemeStyle.LIQUID_GLASS -> RoundedCornerShape(radiusDp)
     UiThemeStyle.STEALTH_OLED -> RoundedCornerShape(10.dp)
 }
@@ -106,7 +106,7 @@ fun PcbFuturisticBackdrop(
 
     Box(modifier = Modifier.fillMaxSize()) {
         val bgBrush = when (themeStyle) {
-            UiThemeStyle.PCB_GLOSSY -> Brush.linearGradient(listOf(Color(0xFF030712), Color(0xFF071326), Color(0xFF03060E)))
+            UiThemeStyle.PCB_GLOSSY, UiThemeStyle.MECHA_OVERDRIVE -> Brush.linearGradient(listOf(Color(0xFF030712), Color(0xFF071326), Color(0xFF03060E)))
             UiThemeStyle.LIQUID_GLASS -> Brush.linearGradient(listOf(Color(0xFF050816), Color(0xFF0F1A36), Color(0xFF060A18)))
             UiThemeStyle.STEALTH_OLED -> Brush.linearGradient(listOf(Color(0xFF010204), Color(0xFF030508)))
         }

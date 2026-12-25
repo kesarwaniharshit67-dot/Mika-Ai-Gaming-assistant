@@ -15,10 +15,6 @@ data class AdaptiveRecommendation(
 )
 
 object AdaptiveDeviceClassifier {
-    /**
-     * Classifies Android devices into 5 adaptive profiles strictly from measured hardware
-     * capabilities (RAM, cores, Hz, thermal state) rather than chipset marketing names.
-     */
     fun classify(cap: RawDeviceCapabilities, userName: String = "Commander"): AdaptiveRecommendation {
         val tier = when {
             cap.totalRamMb <= 3200 || cap.cpuCores <= 4 -> AdaptivePerformanceTier.ULTRA_LOW

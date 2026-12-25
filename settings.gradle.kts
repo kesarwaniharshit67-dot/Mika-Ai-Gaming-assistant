@@ -15,10 +15,17 @@ dependencyResolutionManagement {
 rootProject.name = "MikaAI"
 include(
     ":app",
-    ":core:mika-core",
-    ":core:security",
+    ":core:mika",
+    ":core:ai-providers",
+    ":core:memory",
+    ":core:voice",
+    ":core:character-3d",
     ":core:device-profiler",
-    ":core:ai-provider",
-    ":core:character-engine",
-    ":feature:floating-overlay"
+    ":core:security",
+    ":core:automation",
+    ":core:ui-pcb",
+    ":feature:gaming-overlay",
+    ":feature:game-analysis",
+    ":feature:music",
+    ":feature:ecosystem"
 )

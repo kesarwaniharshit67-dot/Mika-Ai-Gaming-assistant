@@ -39,9 +39,10 @@ enum class UiThemeStyle(
     val title: String,
     val subtitle: String
 ) {
-    PCB_GLOSSY("PCB_GLOSSY", "PCB Cyber Gloss", "Circuit Traces & Blur"),
-    LIQUID_GLASS("LIQUID_GLASS", "Liquid Spatial", "2026 Frosted Aurora"),
-    STEALTH_OLED("STEALTH_OLED", "Stealth OLED", "Pure Black Esports")
+    PCB_GLOSSY("PCB_GLOSSY", "MIKA Cyber-PCB", "Animated Circuit Traces"),
+    MECHA_OVERDRIVE("MECHA_OVERDRIVE", "Mecha Overdrive", "RedMagic Angular Cockpit"),
+    LIQUID_GLASS("LIQUID_GLASS", "Aero Glass", "OPPO ColorOS Frosted"),
+    STEALTH_OLED("STEALTH_OLED", "Tactical Stealth", "ASUS ROG Matte Obsidian")
 }
 
 @Immutable
