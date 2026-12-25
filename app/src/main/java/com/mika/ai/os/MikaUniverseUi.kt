@@ -11,6 +11,8 @@ import android.os.Build
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.widget.Toast
+import com.mika.ai.core.character.FilamentMika3DView
+import com.mika.ai.core.character.FilamentModelStore
 import com.mika.ai.core.character.MikaLiveWallpaperService
 import com.mika.ai.core.uipcb.HapticPattern
 import com.mika.ai.core.uipcb.SciFiSfx
@@ -53,6 +55,7 @@ fun MikaUniverseHubModal(
     initialMode: String, // "HUB" or "FEATURES"
     capturedCameraBitmap: Bitmap?,
     cameraPermissionGranted: Boolean,
+    onImportGlbModel: () -> Unit,
     onRequestCameraCapture: () -> Unit,
     onAskMikaText: (String) -> Unit,
     onSpeak: (String) -> Unit,
@@ -148,7 +151,7 @@ fun MikaUniverseHubModal(
                         UniverseModule.HUD.id -> MikaHudScreen(state, accent)
                         UniverseModule.WIDGET_STUDIO.id -> MikaWidgetStudioScreen(state, accent, onAskMikaText)
                         UniverseModule.PERSONALITY_STUDIO.id -> MikaPersonalityStudioScreen(accent)
-                        UniverseModule.OUTFIT_STUDIO.id -> MikaOutfitStudioScreen(accent, onRefreshMainState)
+                        UniverseModule.OUTFIT_STUDIO.id -> MikaOutfitStudioScreen(accent, onImportGlbModel, onRefreshMainState)
                         UniverseModule.MEMORY_TIMELINE.id -> MikaMemoryTimelineScreen(state, accent, onRefreshMainState)
                         UniverseModule.SMART_ROUTINE.id -> MikaSmartRoutineScreen(accent, onRefreshMainState)
                         UniverseModule.FOCUS_MODE.id -> MikaFocusModeScreen(accent, onSpeak)
@@ -702,13 +705,19 @@ private fun TraitSlider(label: String, value: Float, accent: Color, onChange: (F
 
 // === 24.5 MIKA OUTFIT STUDIO ===
 @Composable
-private fun MikaOutfitStudioScreen(accent: Color, onRefresh: () -> Unit) {
+private fun MikaOutfitStudioScreen(accent: Color, onImportGlbModel: () -> Unit, onRefresh: () -> Unit) {
     val ctx = LocalContext.current
     var cfg by remember { mutableStateOf(OutfitStudioStore.load(ctx)) }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("3D FASHION & APPEARANCE CUSTOMIZER", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("3D FILAMENT / VRM & OUTFIT STUDIO", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                SmallCyberPill("IMPORT .GLB / .VRM", true, Color(0xFF00F0FF)) { onImportGlbModel() }
+                if (FilamentModelStore.hasCustomModel(ctx)) {
+                    SmallCyberPill("RESET RIG", false, Color(0xFFFF3B5C)) { FilamentModelStore.clearCustomModel(ctx); onRefresh() }
+                }
+            }
             SmallCyberPill("🎲 RANDOMIZE LOOK", true, accent) {
                 cfg = OutfitStudioConfig(
                     hairstyle = OutfitStudioStore.hairstyles.random(),
@@ -742,6 +751,11 @@ private fun MikaOutfitStudioScreen(accent: Color, onRefresh: () -> Unit) {
         Text("ACCESSORIES", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             OutfitStudioStore.accessories.forEach { a -> SmallCyberPill(a, cfg.accessory == a, accent) { cfg = cfg.copy(accessory = a); OutfitStudioStore.save(ctx, cfg); onRefresh() } }
+        }
+        if (FilamentModelStore.hasCustomModel(ctx)) {
+            Box(modifier = Modifier.fillMaxWidth().height(175.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF050A18)).border(1.2.dp, accent, RoundedCornerShape(14.dp))) {
+                FilamentMika3DView(modelFile = FilamentModelStore.getCustomModelFile(ctx), modifier = Modifier.fillMaxSize())
+            }
         }
         Text("Active Look: ${cfg.hairstyle} • ${cfg.outfitStyle} • ${cfg.accessory}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }

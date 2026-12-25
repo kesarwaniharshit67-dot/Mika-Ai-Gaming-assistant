@@ -95,6 +95,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.mika.ai.core.character.FilamentMika3DView
+import com.mika.ai.core.character.FilamentModelStore
+import com.mika.ai.core.uipcb.MechaIconType
+import com.mika.ai.core.uipcb.MechaVectorIcon
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -114,6 +118,23 @@ class MainActivity : ComponentActivity() {
     private var universeInitialMode = mutableStateOf("HUB")
     private var capturedCameraBitmap = mutableStateOf<android.graphics.Bitmap?>(null)
     private var cameraPermissionGranted = mutableStateOf(false)
+    private var filamentModelVersion = mutableIntStateOf(0)
+
+    private val glbModelPickerLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                runCatching {
+                    val dest = FilamentModelStore.getCustomModelFile(this)
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().use { out -> input.copyTo(out) }
+                    }
+                    filamentModelVersion.intValue += 1
+                    Toast.makeText(this, "3D Filament .GLB/.VRM Avatar Loaded!", Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(this, "Model import failed: ${it.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
     private val cameraPreviewLauncher =
         registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
@@ -333,6 +354,7 @@ class MainActivity : ComponentActivity() {
                         initialMode = universeInitialMode.value,
                         capturedCameraBitmap = capturedCameraBitmap.value,
                         cameraPermissionGranted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED || cameraPermissionGranted.value,
+                        onImportGlbModel = { glbModelPickerLauncher.launch(arrayOf("application/octet-stream", "model/gltf-binary", "*/*")) },
                         onRequestCameraCapture = {
                             if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                                 cameraPermissionGranted.value = true
@@ -797,10 +819,10 @@ private fun MikaAiHomeRoot(
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF7C3AED).copy(alpha = 0.35f)).border(1.dp, Color(0xFFC084FC), RoundedCornerShape(50)).clickable(onClick = onOpenUniverse).padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) { Text("🌌 UNIVERSE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black) }
+                    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MechaVectorIcon(MechaIconType.UNIVERSE_ORB, Color(0xFFC084FC), 11.dp); Text("UNIVERSE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black) } }
                     Box(
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.22f)).border(1.dp, accent, RoundedCornerShape(50)).clickable { onOpenStudio(0) }.padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) { Text("STUDIO", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) }
+                    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MechaVectorIcon(MechaIconType.STUDIO_CHIP, accent, 11.dp); Text("STUDIO", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold) } }
                     Box(
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50)).clickable(onClick = onOpenAddGame).padding(horizontal = 9.dp, vertical = 5.dp)
                     ) { Text("+ GAME", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
@@ -1028,10 +1050,10 @@ private fun MikaAiHomeRoot(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DockActionPill("SIDEBAR", if (state.hudActive) "ON" else "OFF", state.hudActive, accent, Modifier.weight(1f), onToggleHud) { onPointFeature("DOWN", "cockpit") }
                 DockActionPill("3D ${state.aiName.uppercase()}", if (state.mika3DOverlayEnabled) "LIVE" else "OFF", state.mika3DOverlayEnabled, accent, Modifier.weight(1f), onToggle3DMika) { onPointFeature("DOWN", "3d_mika") }
-                DockActionPill("🎤 VOICE", "SPEAK", false, accent, Modifier.weight(1f), onStartVoiceInput) { onPointFeature("DOWN", "vision") }
-                DockActionPill("💬 CHAT", "LIVE AI", showChat, accent, Modifier.weight(1f), onOpenChat) { onPointFeature("DOWN", "memory") }
-                DockActionPill("🎵 SONG", "PLAY", false, accent, Modifier.weight(1f), onPlayQuickSong) { onPointFeature("DOWN", "song") }
-                DockActionPill("🧠 MEM", "${state.memories.size}", false, accent, Modifier.weight(0.85f), { onOpenStudio(3) }) { onPointFeature("DOWN", "memory") }
+                DockActionPill("VOICE", "SPEAK", false, accent, Modifier.weight(1f), onStartVoiceInput) { onPointFeature("DOWN", "vision") }
+                DockActionPill("AI CHAT", "LIVE AI", showChat, accent, Modifier.weight(1f), onOpenChat) { onPointFeature("DOWN", "memory") }
+                DockActionPill("MUSIC", "PLAY", false, accent, Modifier.weight(1f), onPlayQuickSong) { onPointFeature("DOWN", "song") }
+                DockActionPill("MEMORY", "${state.memories.size}", false, accent, Modifier.weight(0.85f), { onOpenStudio(3) }) { onPointFeature("DOWN", "memory") }
             }
         }
 
