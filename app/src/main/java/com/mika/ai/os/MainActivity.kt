@@ -1361,9 +1361,10 @@ private fun MikaAiHomeRoot(
                                         PerformanceMode.entries.forEach { m ->
                                             val sel = state.mode == m
                                             val mc = when (m) {
-                                                PerformanceMode.ECO -> Color(0xFF4ADE80)
-                                                PerformanceMode.GT_PRO -> Color(0xFF00F0FF)
-                                                PerformanceMode.DIABLO -> Color(0xFFFF3B5C)
+                                                PerformanceMode.ECO -> Color(0xFF22C55E)
+                                                PerformanceMode.GT_PRO -> Color(0xFFF59E0B)
+                                                PerformanceMode.RISE -> Color(0xFFE51E3D)
+                                                PerformanceMode.DIABLO -> Color(0xFFFF0033)
                                             }
                                             Box(
                                                 modifier = Modifier
