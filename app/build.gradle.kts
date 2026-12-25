@@ -12,8 +12,8 @@ android {
         applicationId = "com.mika.ai.os"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "3.2.0-demo-ui-sfx"
+        versionCode = 6
+        versionName = "4.0.0-redmagic-space"
         vectorDrawables.useSupportLibrary = true
     }
 

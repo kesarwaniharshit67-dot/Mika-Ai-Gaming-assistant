@@ -49,8 +49,8 @@ object DeviceAutoOptimizer {
             )
             else -> Triple(
                 "FLAGSHIP OVERDRIVE",
-                PerformanceMode.DIABLO,
-                "$socLabel • ${totalGb}GB RAM detected: Full Overdrive Mode + Max Visual Effects + Vision Coach unlocked!"
+                PerformanceMode.RISE,
+                "$socLabel • ${totalGb}GB RAM detected: Rise Crimson Mode + Max FPS Boost + Vision Coach unlocked!"
             )
         }
 

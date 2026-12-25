@@ -75,6 +75,13 @@ class GameOverlayService : Service() {
     private var mikaToastView: View? = null
     private var rgbEdgeView: View? = null
     private var liveGraphView: LiveTelemetryGraphView? = null
+    private var auxLineView: View? = null
+    private var counterView: View? = null
+    private var bottomPillView: TextView? = null
+    private var counterValue: Int = 0
+    private var sessionMinutes: Int = 0
+    private var breakAlerted: Boolean = false
+    private var chargeAlerted: Boolean = false
     private var mika3DContainer: View? = null
     private var mika3DCharView: Mika3DCharacterView? = null
     private var mika3DSizeDp: Int = 165
@@ -86,7 +93,9 @@ class GameOverlayService : Service() {
     private var footstepBoostLevel = 0 // 0=OFF, 1=+6dB, 2=+12dB
 
     private var tvLeftStats: TextView? = null
+    private var btnMode: TextView? = null
     private var btnCrossStyle: TextView? = null
+    private var btnCrossHide: TextView? = null
     private var btnCrossSize: TextView? = null
     private var btnHuntMode: TextView? = null
     private var btnTimer: TextView? = null
@@ -120,6 +129,10 @@ class GameOverlayService : Service() {
     )
     private val crosshairScales = floatArrayOf(0.75f, 1.0f, 1.35f)
     private val crosshairScaleLabels = arrayOf("S", "M", "L")
+
+    private fun modeAccentInt(): Int = currentMode.accentHex.toInt()
+    private fun modeAccentHex(): String = String.format("#%06X", 0xFFFFFF and modeAccentInt())
+    private fun modeStrokeHex(): String = String.format("#CC%06X", 0xFFFFFF and modeAccentInt())
 
     companion object {
         const val ACTION_START = "com.mika.ai.os.OVERLAY_START"
@@ -165,19 +178,30 @@ class GameOverlayService : Service() {
         if (!modeName.isNullOrBlank()) {
             currentMode = PerformanceMode.entries.firstOrNull { it.id == modeName }
                 ?: PrefsStore.getMode(this)
+        } else {
+            currentMode = PrefsStore.getMode(this)
         }
+        footstepBoostLevel = PrefsStore.getFootstepLevel(this)
 
         if (edgeHandleView == null) {
             showEdgeHandle()
+        } else {
+            (edgeHandleView as? TextView)?.apply {
+                text = "${currentMode.title.take(3)} ▸"
+                background = liquidGlassDrawable("#CC0D1019", modeStrokeHex(), 12)
+            }
         }
         if (PrefsStore.isBubbleEnabled(this)) {
             if (mikaBubbleView == null) showMikaBubble() else applyMikaSizeAndMood()
-            syncRgbEdgeGlow()
-            syncLiveGraphOverlay()
-            syncMika3DOverlay()
         } else {
             hideMikaBubble()
         }
+        syncRgbEdgeGlow()
+        syncLiveGraphOverlay()
+        syncMika3DOverlay()
+        syncAuxLineOverlay()
+        syncCounterOverlay()
+        syncBottomInfoPill()
         updateCrosshairView()
         startLoops()
         isRunning = true
@@ -236,13 +260,13 @@ class GameOverlayService : Service() {
 
     private fun showEdgeHandle() {
         val pill = TextView(this).apply {
-            text = "GT ▸"
+            text = "${currentMode.title.take(3)} ▸"
             setTextColor(Color.WHITE)
-            textSize = 11f
+            textSize = 10.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(14), dp(8), dp(14))
-            background = liquidGlassDrawable("#CC090F1D", "#CC38BDF8", 14)
+            background = liquidGlassDrawable("#CC0D1019", modeStrokeHex(), 12)
         }
 
         val params = WindowManager.LayoutParams(
@@ -453,18 +477,13 @@ class GameOverlayService : Service() {
 
     private fun showMikaCallout(message: String, speak: Boolean) {
         mikaToastView?.let { runCatching { wm.removeView(it) } }
-        rgbEdgeView?.let { runCatching { wm.removeView(it) } }
-        liveGraphView?.let { runCatching { wm.removeView(it) } }
-        mika3DContainer?.let { runCatching { wm.removeView(it) } }
-        miniChatView?.let { runCatching { wm.removeView(it) } }
-        runCatching { overlaySpeechRecognizer?.destroy() }
         mikaToastView = null
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(14), dp(7))
-            background = liquidGlassDrawable("#EB0A1428", "#CC2EE6D6", 20)
+            background = liquidGlassDrawable("#EB0E121D", modeStrokeHex(), 18)
         }
 
         val img = ImageView(this).apply {
@@ -474,7 +493,7 @@ class GameOverlayService : Service() {
             }
         }
         val tv = TextView(this).apply {
-            text = "MIKA AI  •  $message"
+            text = "MIKA SPACE  •  $message"
             setTextColor(Color.WHITE)
             textSize = 11.5f
             maxLines = 2
@@ -494,7 +513,7 @@ class GameOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = dp(18)
+            y = dp(44)
         }
 
         mikaToastView = row
@@ -505,11 +524,6 @@ class GameOverlayService : Service() {
         mainHandler.removeCallbacksAndMessages("hide_toast")
         mainHandler.postAtTime({
             mikaToastView?.let { runCatching { wm.removeView(it) } }
-        rgbEdgeView?.let { runCatching { wm.removeView(it) } }
-        liveGraphView?.let { runCatching { wm.removeView(it) } }
-        mika3DContainer?.let { runCatching { wm.removeView(it) } }
-        miniChatView?.let { runCatching { wm.removeView(it) } }
-        runCatching { overlaySpeechRecognizer?.destroy() }
             mikaToastView = null
         }, "hide_toast", SystemClock.uptimeMillis() + 5500L)
     }
@@ -534,13 +548,13 @@ class GameOverlayService : Service() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(11), dp(10), dp(11), dp(10))
-            background = liquidGlassDrawable("#EB091020", "#CC38BDF8", 20)
+            background = liquidGlassDrawable("#EB0F121D", modeStrokeHex(), 18)
         }
 
         val header = TextView(this).apply {
-            text = "GT PLUGINS  •  LIVE TELEMETRY"
-            setTextColor(Color.parseColor("#38BDF8"))
-            textSize = 10.5f
+            text = "MIKA SPACE  •  ${currentMode.title} WING"
+            setTextColor(modeAccentInt())
+            textSize = 10.2f
             typeface = Typeface.DEFAULT_BOLD
         }
         root.addView(header)
@@ -548,11 +562,32 @@ class GameOverlayService : Service() {
         tvLeftStats = TextView(this).apply {
             text = formatStats(lastTelemetry)
             setTextColor(Color.WHITE)
-            textSize = 10.5f
+            textSize = 10f
             typeface = Typeface.MONOSPACE
-            setPadding(0, dp(4), 0, dp(7))
+            setPadding(0, dp(4), 0, dp(6))
         }
         root.addView(tvLeftStats)
+
+        // Live 4-Mode Switcher (Eco -> Balance -> Rise -> Diablo)
+        btnMode = makeGlassButton("⚡ MODE: ${currentMode.title} (${currentMode.badgeTag})", "#33${modeAccentHex().removePrefix("#")}") {
+            val all = PerformanceMode.entries
+            currentMode = all[(all.indexOf(currentMode) + 1) % all.size]
+            PrefsStore.setMode(this, currentMode)
+            syncRgbEdgeGlow()
+            (edgeHandleView as? TextView)?.apply {
+                text = "${currentMode.title.take(3)} ▸"
+                background = liquidGlassDrawable("#CC0D1019", modeStrokeHex(), 12)
+            }
+            closeDualWingCockpit()
+            showLeftWing()
+            showRightWing()
+            showMikaCallout("${currentMode.title} mode active!", speak = false)
+        }
+        val mLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(5) }
+        root.addView(btnMode, mLp)
 
         val r1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -579,7 +614,7 @@ class GameOverlayService : Service() {
             btnCrossStyle?.text = "AIM: ${currentCrosshairStyle.label}"
             updateCrosshairView()
         }
-        val btnAimColor = makeGlassButton("COLOR", "#2E38BDF8") {
+        val btnAimColor = makeGlassButton("CLR", "#2E38BDF8") {
             currentCrosshairColorIdx = (currentCrosshairColorIdx + 1) % crosshairColors.size
             if (currentCrosshairStyle == CrosshairStyle.OFF) {
                 currentCrosshairStyle = CrosshairStyle.GT_RING
@@ -587,13 +622,42 @@ class GameOverlayService : Service() {
             }
             updateCrosshairView()
         }
-        btnCrossSize = makeGlassButton("SIZE: ${crosshairScaleLabels[currentCrosshairScaleIdx]}", "#2EFACC15") {
-            currentCrosshairScaleIdx = (currentCrosshairScaleIdx + 1) % crosshairScales.size
-            btnCrossSize?.text = "SIZE: ${crosshairScaleLabels[currentCrosshairScaleIdx]}"
+        btnCrossHide = makeGlassButton(if (PrefsStore.getEnergyCube(this).crosshairQuickHide) "SHOW" else "HIDE", "#2EFACC15") {
+            val ec = PrefsStore.getEnergyCube(this)
+            val next = ec.copy(crosshairQuickHide = !ec.crosshairQuickHide)
+            PrefsStore.saveEnergyCube(this, next)
+            btnCrossHide?.text = if (next.crosshairQuickHide) "SHOW" else "HIDE"
             updateCrosshairView()
         }
-        addRowButtons(r2, btnCrossStyle!!, btnAimColor, btnCrossSize!!)
+        btnCrossSize = makeGlassButton(crosshairScaleLabels[currentCrosshairScaleIdx], "#2EA78BFA") {
+            currentCrosshairScaleIdx = (currentCrosshairScaleIdx + 1) % crosshairScales.size
+            btnCrossSize?.text = crosshairScaleLabels[currentCrosshairScaleIdx]
+            updateCrosshairView()
+        }
+        addRowButtons(r2, btnCrossStyle!!, btnAimColor, btnCrossHide!!, btnCrossSize!!)
         root.addView(r2)
+
+        val rAux = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(5))
+        }
+        val ecNow = PrefsStore.getEnergyCube(this)
+        val btnAux = makeGlassButton(if (ecNow.auxiliaryLineEnabled) "AUX: ON" else "AUX: OFF", if (ecNow.auxiliaryLineEnabled) "#44F59E0B" else "#22FFFFFF") {
+            val next = PrefsStore.getEnergyCube(this).let { it.copy(auxiliaryLineEnabled = !it.auxiliaryLineEnabled) }
+            PrefsStore.saveEnergyCube(this, next)
+            syncAuxLineOverlay()
+            closeDualWingCockpit()
+            showMikaCallout(if (next.auxiliaryLineEnabled) "Auxiliary Range Lines ON!" else "Auxiliary Lines OFF", speak = false)
+        }
+        val btnCnt = makeGlassButton(if (ecNow.counterOverlayEnabled) "COUNT: ON" else "COUNT: OFF", if (ecNow.counterOverlayEnabled) "#4438BDF8" else "#22FFFFFF") {
+            val next = PrefsStore.getEnergyCube(this).let { it.copy(counterOverlayEnabled = !it.counterOverlayEnabled) }
+            PrefsStore.saveEnergyCube(this, next)
+            syncCounterOverlay()
+            closeDualWingCockpit()
+            showMikaCallout(if (next.counterOverlayEnabled) "Event Counter ON!" else "Event Counter OFF", speak = false)
+        }
+        addRowButtons(rAux, btnAux, btnCnt)
+        root.addView(rAux)
 
         // Pro Footstep Audio Booster (LoudnessEnhancer)
         btnFootstep = makeGlassButton(footstepLabel(), "#33F97316") {
@@ -645,7 +709,7 @@ class GameOverlayService : Service() {
         root.addView(seekB)
 
         val params = WindowManager.LayoutParams(
-            dp(258),
+            dp(266),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -664,21 +728,27 @@ class GameOverlayService : Service() {
             closeDualWingCockpit()
             showMikaCallout(if (next) "Live FPS & Ping Graph ON!" else "Live Graph OFF", speak = false)
         })
+        val pillOn = ecNow.infoPillEnabled
+        root.addView(makeGlassButton(if (pillOn) "ℹ INFO PILL: ON" else "ℹ INFO PILL: OFF", if (pillOn) "#44F59E0B" else "#22FFFFFF") {
+            val next = PrefsStore.getEnergyCube(this).let { it.copy(infoPillEnabled = !it.infoPillEnabled) }
+            PrefsStore.saveEnergyCube(this, next)
+            syncBottomInfoPill()
+            closeDualWingCockpit()
+            showMikaCallout(if (next.infoPillEnabled) "Bottom Info Pill ON!" else "Bottom Info Pill OFF", speak = false)
+        })
         val rgbOn = PrefsStore.isRgbEdgeGlowEnabled(this)
-        root.addView(makeGlassButton(if (rgbOn) "🌈 RGB EDGE: ON" else "🌈 RGB EDGE: OFF", if (rgbOn) "#4438BDF8" else "#22FFFFFF") {
+        root.addView(makeGlassButton(if (rgbOn) "🌈 LED EDGE: ON" else "🌈 LED EDGE: OFF", if (rgbOn) "#4438BDF8" else "#22FFFFFF") {
             val next = !PrefsStore.isRgbEdgeGlowEnabled(this)
             PrefsStore.setRgbEdgeGlowEnabled(this, next)
             syncRgbEdgeGlow()
-            syncLiveGraphOverlay()
-            syncMika3DOverlay()
             closeDualWingCockpit()
-            showMikaCallout(if (next) "RGB Esports Edge Glow ON!" else "RGB Edge Glow OFF", speak = false)
+            showMikaCallout(if (next) "Mode LED Edge Glow ON!" else "LED Edge Glow OFF", speak = false)
         })
         val scrollWrap = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             addView(root)
         }
-        params.height = dp(305)
+        params.height = dp(312)
         leftWingView = scrollWrap
         runCatching { wm.addView(scrollWrap, params) }
     }
@@ -687,7 +757,7 @@ class GameOverlayService : Service() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(11), dp(10), dp(11), dp(10))
-            background = liquidGlassDrawable("#EB091020", "#CCFF3B5C", 20)
+            background = liquidGlassDrawable("#EB0F121D", modeStrokeHex(), 18)
         }
 
         val header = LinearLayout(this).apply {
@@ -696,8 +766,8 @@ class GameOverlayService : Service() {
         }
         val title = TextView(this).apply {
             text = "TACTICAL CONTROLS"
-            setTextColor(Color.parseColor("#FF3B5C"))
-            textSize = 10.5f
+            setTextColor(modeAccentInt())
+            textSize = 10.2f
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -838,6 +908,17 @@ class GameOverlayService : Service() {
         root.addView(poseRow)
         root.addView(makeGlassButton("📋 MACRO: RUSH COVER!", "#33A78BFA") {
             copySquadCallout("Enemy spotted! Rush together, cover me!")
+            closeDualWingCockpit()
+        })
+        root.addView(makeGlassButton("📝 FIBER SAVE CLIPBOARD", "#3322C55E") {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim()
+            if (clip.isBlank()) {
+                showMikaCallout("Clipboard empty hai!", speak = false)
+            } else {
+                PrefsStore.appendFiberNote(this, currentGamePkg, clip)
+                showMikaCallout("Saved to Fiber Notes!", speak = false)
+            }
             closeDualWingCockpit()
         })
         val scrollWrap = ScrollView(this).apply {
@@ -1074,8 +1155,11 @@ class GameOverlayService : Service() {
         runCatching { wm.addView(shield, params) }
     }
 
+    private var loopJob: kotlinx.coroutines.Job? = null
+
     private fun updateCrosshairView() {
-        if (currentCrosshairStyle == CrosshairStyle.OFF) {
+        val quickHidden = PrefsStore.getEnergyCube(this).crosshairQuickHide
+        if (currentCrosshairStyle == CrosshairStyle.OFF || quickHidden) {
             crosshairView?.let { runCatching { wm.removeView(it) } }
             crosshairView = null
             return
@@ -1107,8 +1191,15 @@ class GameOverlayService : Service() {
         return "${t.refreshRateHz}Hz • ${t.freeRamMb}MB • ${t.batteryTempC}°C • $pingStr"
     }
 
+    private fun formatBottomPillText(t: DeviceTelemetry): String {
+        val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        val pingStr = if (t.pingMs >= 0) "${t.pingMs}ms" else "--"
+        return "MIKA SPACE  |  ${currentMode.title}  |  $clock  |  ${t.batteryPct}%  |  ${"%.1f".format(t.batteryTempC)}°C  |  $pingStr"
+    }
+
     private fun startLoops() {
-        scope.launch {
+        if (loopJob?.isActive == true) return
+        loopJob = scope.launch {
             var secTick = 0
             while (isActive) {
                 if (timerRunning && stopwatchView != null) {
@@ -1122,7 +1213,29 @@ class GameOverlayService : Service() {
                     }
                     lastTelemetry = TelemetryMonitor.sampleFast(this@GameOverlayService, lastPingMs)
                     tvLeftStats?.text = formatStats(lastTelemetry)
+                    bottomPillView?.text = formatBottomPillText(lastTelemetry)
+                    liveGraphView?.updateTelemetry(lastTelemetry, modeAccentInt())
                     mikaBubbleView?.setImageResource(currentMikaBadgeRes())
+
+                    val ec = PrefsStore.getEnergyCube(this@GameOverlayService)
+                    if (ec.chargeBypassAlert && !chargeAlerted && lastTelemetry.batteryPct >= ec.chargeLimitPct) {
+                        chargeAlerted = true
+                        showMikaCallout("Battery ${lastTelemetry.batteryPct}% — unplug charger to keep thermals low!", speak = PrefsStore.isVoiceEnabled(this@GameOverlayService))
+                    } else if (lastTelemetry.batteryPct < ec.chargeLimitPct - 5) {
+                        chargeAlerted = false
+                    }
+                }
+
+                if (secTick > 0 && secTick % 60 == 0) {
+                    sessionMinutes++
+                    if (currentGamePkg.isNotBlank()) {
+                        PrefsStore.addGamePlaytimeMinutes(this@GameOverlayService, currentGamePkg, 1)
+                    }
+                    val ec = PrefsStore.getEnergyCube(this@GameOverlayService)
+                    if (ec.wellbeingBreakReminder && sessionMinutes >= 60 && !breakAlerted) {
+                        breakAlerted = true
+                        showMikaCallout("1 hour gaming complete! Paani piyo aur 5 min eye break lo!", speak = PrefsStore.isVoiceEnabled(this@GameOverlayService))
+                    }
                 }
 
                 if (secTick > 0 && secTick % 12 == 0 && PrefsStore.isAutoCoachEnabled(this@GameOverlayService) && ScreenVisionService.isRunning) {
@@ -1141,6 +1254,8 @@ class GameOverlayService : Service() {
     }
 
     private fun removeAllViews() {
+        loopJob?.cancel()
+        loopJob = null
         closeDualWingCockpit()
         hideMikaBubble()
         runCatching {
@@ -1148,8 +1263,24 @@ class GameOverlayService : Service() {
             loudnessEnhancer?.release()
         }
         loudnessEnhancer = null
-        listOf(edgeHandleView, crosshairView, huntFilterView, stopwatchView, touchShieldView, afkDimView, mikaToastView)
-            .forEach { v -> v?.let { runCatching { wm.removeView(it) } } }
+        runCatching { overlaySpeechRecognizer?.destroy() }
+        overlaySpeechRecognizer = null
+        listOf(
+            edgeHandleView,
+            crosshairView,
+            huntFilterView,
+            stopwatchView,
+            touchShieldView,
+            afkDimView,
+            mikaToastView,
+            rgbEdgeView,
+            liveGraphView,
+            mika3DContainer,
+            miniChatView,
+            auxLineView,
+            counterView,
+            bottomPillView
+        ).forEach { v -> v?.let { runCatching { wm.removeView(it) } } }
         edgeHandleView = null
         crosshairView = null
         huntFilterView = null
@@ -1157,6 +1288,14 @@ class GameOverlayService : Service() {
         touchShieldView = null
         afkDimView = null
         mikaToastView = null
+        rgbEdgeView = null
+        liveGraphView = null
+        mika3DContainer = null
+        mika3DCharView = null
+        miniChatView = null
+        auxLineView = null
+        counterView = null
+        bottomPillView = null
     }
 
     override fun onDestroy() {
@@ -1222,29 +1361,177 @@ class GameOverlayService : Service() {
         }
     }
 
+    private class AuxiliaryLineView(ctx: Context, private val lineColor: Int) : View(ctx) {
+        private val dashedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(115, Color.red(lineColor), Color.green(lineColor), Color.blue(lineColor))
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 10f), 0f)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            canvas.drawLine(0f, cy, width.toFloat(), cy, dashedPaint)
+            canvas.drawLine(cx, 0f, cx, height.toFloat(), dashedPaint)
+            val r = minOf(width, height) * 0.16f
+            canvas.drawCircle(cx, cy, r, dashedPaint)
+            canvas.drawCircle(cx, cy, r * 2f, dashedPaint)
+        }
+    }
+
+    private fun syncAuxLineOverlay() {
+        val enabled = PrefsStore.getEnergyCube(this).auxiliaryLineEnabled
+        if (!enabled) {
+            auxLineView?.let { runCatching { wm.removeView(it) } }
+            auxLineView = null
+            return
+        }
+        auxLineView?.let { runCatching { wm.removeView(it) } }
+        val v = AuxiliaryLineView(this, modeAccentInt())
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        runCatching {
+            wm.addView(v, lp)
+            auxLineView = v
+        }
+    }
+
+    private fun syncCounterOverlay() {
+        val enabled = PrefsStore.getEnergyCube(this).counterOverlayEnabled
+        if (!enabled) {
+            counterView?.let { runCatching { wm.removeView(it) } }
+            counterView = null
+            return
+        }
+        if (counterView != null) return
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = liquidGlassDrawable("#DC0E121D", modeStrokeHex(), 14)
+        }
+        val tvCount = TextView(this).apply {
+            text = "$counterValue"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+        val btnMinus = makeGlassButton("-", "#33FFFFFF") {
+            counterValue = (counterValue - 1).coerceAtLeast(0)
+            tvCount.text = "$counterValue"
+        }
+        val btnPlus = makeGlassButton("+", "#4422C55E") {
+            counterValue++
+            tvCount.text = "$counterValue"
+        }
+        val btnReset = makeGlassButton("↺", "#33FF3B5C") {
+            counterValue = 0
+            tvCount.text = "0"
+        }
+        row.addView(btnMinus)
+        row.addView(tvCount)
+        row.addView(btnPlus)
+        row.addView(btnReset)
+
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(18)
+            y = dp(16)
+        }
+        var dX = 0f; var dY = 0f; var iX = 0; var iY = 0
+        row.setOnTouchListener { _, ev ->
+            when (ev.action) {
+                MotionEvent.ACTION_DOWN -> { dX = ev.rawX; dY = ev.rawY; iX = lp.x; iY = lp.y; true }
+                MotionEvent.ACTION_MOVE -> {
+                    lp.x = (iX - (ev.rawX - dX).toInt()).coerceAtLeast(0)
+                    lp.y = (iY + (ev.rawY - dY).toInt()).coerceAtLeast(0)
+                    runCatching { wm.updateViewLayout(row, lp) }
+                    true
+                }
+                else -> false
+            }
+        }
+        runCatching {
+            wm.addView(row, lp)
+            counterView = row
+        }
+    }
+
+    private fun syncBottomInfoPill() {
+        val enabled = PrefsStore.getEnergyCube(this).infoPillEnabled
+        if (!enabled) {
+            bottomPillView?.let { runCatching { wm.removeView(it) } }
+            bottomPillView = null
+            return
+        }
+        if (bottomPillView != null) {
+            bottomPillView?.background = liquidGlassDrawable("#CC0D1019", modeStrokeHex(), 16)
+            bottomPillView?.text = formatBottomPillText(lastTelemetry)
+            return
+        }
+        val pill = TextView(this).apply {
+            text = formatBottomPillText(lastTelemetry)
+            setTextColor(Color.WHITE)
+            textSize = 9.5f
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            background = liquidGlassDrawable("#CC0D1019", modeStrokeHex(), 16)
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(8)
+        }
+        runCatching {
+            wm.addView(pill, lp)
+            bottomPillView = pill
+        }
+    }
+
     private fun syncRgbEdgeGlow() {
         val enabled = PrefsStore.isRgbEdgeGlowEnabled(this)
         if (!enabled) {
             rgbEdgeView?.let { runCatching { wm.removeView(it) } }
-        liveGraphView?.let { runCatching { wm.removeView(it) } }
-        mika3DContainer?.let { runCatching { wm.removeView(it) } }
-        miniChatView?.let { runCatching { wm.removeView(it) } }
-        runCatching { overlaySpeechRecognizer?.destroy() }
             rgbEdgeView = null
             return
         }
-        if (rgbEdgeView != null) {
-            runCatching { wm.removeView(rgbEdgeView) }
-            rgbEdgeView = null
-        }
-        val accentInt = PrefsStore.getResolvedAccentHex(this).toInt()
+        rgbEdgeView?.let { runCatching { wm.removeView(it) } }
+        rgbEdgeView = null
+        val accentInt = modeAccentInt()
         val borderView = View(this).apply {
             background = GradientDrawable().apply {
                 setColor(android.graphics.Color.TRANSPARENT)
                 setStroke(dp(3), accentInt)
                 cornerRadius = dp(18).toFloat()
             }
-            alpha = 0.65f
+            alpha = 0.72f
         }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,

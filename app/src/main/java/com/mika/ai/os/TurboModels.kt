@@ -26,11 +26,13 @@ enum class PerformanceMode(
     val title: String,
     val subtitle: String,
     val accentHex: Long,
-    val glowHex: Long
+    val glowHex: Long,
+    val badgeTag: String
 ) {
-    ECO("ECO", "ECO COOL", "Low Heat • Battery", 0xFF2EE6D6, 0xFF0EA5E9),
-    GT_PRO("GT_PRO", "CYBER SYNC", "Balanced 90Hz", 0xFF38BDF8, 0xFF818CF8),
-    DIABLO("DIABLO", "OVERDRIVE", "Max Focus • Esports", 0xFFFF3B5C, 0xFFFF7A18)
+    ECO("ECO", "ECO", "60Hz • Battery Save", 0xFF22C55E, 0xFF4ADE80, "COOL"),
+    GT_PRO("GT_PRO", "BALANCE", "Smart Scale • Gold HUD", 0xFFF59E0B, 0xFFFBBF24, "OPT"),
+    RISE("RISE", "RISE", "High FPS • Crimson HUD", 0xFFE51E3D, 0xFFFF4D6D, "BOOST"),
+    DIABLO("DIABLO", "DIABLO", "Max Peak • Cooler Rec.", 0xFFFF0033, 0xFFFF5A1F, "MAX")
 }
 
 @Immutable
@@ -225,14 +227,17 @@ data class TurboUiState(
     val customModelName: String = "",
     val hardwareProfile: DeviceHardwareProfile = DeviceHardwareProfile(),
     val mode: PerformanceMode = PerformanceMode.GT_PRO,
-    val themeStyle: UiThemeStyle = UiThemeStyle.PCB_GLOSSY,
+    val themeStyle: UiThemeStyle = UiThemeStyle.MECHA_OVERDRIVE,
     val accentPalette: AccentPalette = AccentPalette.AUTO,
-    val glassOpacity: Float = 0.74f,
+    val glassOpacity: Float = 0.78f,
     val ambientParticles: Boolean = true,
     val rgbEdgeGlow: Boolean = false,
     val liveGraphEnabled: Boolean = false,
+    val auxLineEnabled: Boolean = false,
+    val counterOverlayEnabled: Boolean = false,
+    val crosshairQuickHide: Boolean = false,
     val mika3DOverlayEnabled: Boolean = false,
-    val mika3DModeOnDashboard: Boolean = true,
+    val mika3DModeOnDashboard: Boolean = false,
     val mika3DPose: Mika3DPose = Mika3DPose.WAVE,
     val mika3DAppearance: Mika3DAppearance = Mika3DAppearance(),
     val activeWireTarget: String = "",
@@ -248,9 +253,13 @@ data class TurboUiState(
     val games: List<GameAppInfo> = emptyList(),
     val selectedGamePkg: String = "",
     val selectedGameProfile: GameProfileConfig = GameProfileConfig(""),
+    val energyCube: EnergyCubeConfig = EnergyCubeConfig(),
+    val activeTriggerProfileId: String = "tp_bgmi",
+    val selectedGamePlaytimeMin: Int = 0,
+    val selectedGameFiberNotes: String = "",
     val mikaMood: MikaMood = MikaMood.NORMAL,
     val mikaModelLabel: String = "AUTO AI",
-    val mikaStatusLine: String = "Hey Commander! Main Mika AI v1.0 hoon — mujhe rotate karo ya kisi bhi (?) par tap karo!",
+    val mikaStatusLine: String = "MIKA SPACE READY — Select a game or tap Energy Cube to tune!",
     val hudActive: Boolean = false,
     val netGuardActive: Boolean = false,
     val dndActive: Boolean = false,

@@ -216,6 +216,7 @@ class MainActivity : ComponentActivity() {
         val aiName = PrefsStore.getAiName(this)
         val userName = PrefsStore.getUserName(this)
 
+        val ec = PrefsStore.getEnergyCube(this)
         uiState.update {
             it.copy(
                 aiName = aiName,
@@ -231,6 +232,11 @@ class MainActivity : ComponentActivity() {
                 ambientParticles = PrefsStore.isAmbientParticlesEnabled(this),
                 rgbEdgeGlow = PrefsStore.isRgbEdgeGlowEnabled(this),
                 liveGraphEnabled = PrefsStore.isLiveGraphEnabled(this),
+                auxLineEnabled = ec.auxiliaryLineEnabled,
+                counterOverlayEnabled = ec.counterOverlayEnabled,
+                crosshairQuickHide = ec.crosshairQuickHide,
+                energyCube = ec,
+                activeTriggerProfileId = PrefsStore.getActiveTriggerProfileId(this),
                 mika3DOverlayEnabled = PrefsStore.isMika3DOverlayEnabled(this),
                 mika3DAppearance = PrefsStore.getMika3DAppearance(this),
                 autonomousTalkEnabled = PrefsStore.isAutonomousTalkEnabled(this),
@@ -244,7 +250,7 @@ class MainActivity : ComponentActivity() {
                 hudActive = GameOverlayService.isRunning,
                 netGuardActive = NetGuardVpnService.isRunning,
                 visionActive = ScreenVisionService.isRunning,
-                mikaStatusLine = "Hey $userName! Main $aiName v1.0 hoon — ${hw.socLabel} (${hw.totalRamGb}GB) auto-optimized!"
+                mikaStatusLine = "MIKA SPACE v4.0 • ${hw.socLabel} (${hw.totalRamGb}GB) ready!"
             )
         }
 
@@ -261,7 +267,7 @@ class MainActivity : ComponentActivity() {
                     surface = Color(0xFF0B162C)
                 )
             ) {
-                MikaAiHomeRoot(
+                RedMagicGameSpaceRoot(
                     state = state,
                     activeOutfitId = activeFilamentOutfitId.value,
                     filamentModelVersion = filamentModelVersion.intValue,
@@ -300,6 +306,27 @@ class MainActivity : ComponentActivity() {
                     onCycleFootstep = { markUserActivity(); hapticTap(); uiState.update { it.copy(mika3DPose = Mika3DPose.POINT_LEFT, activeWireTarget = "LEFT") }; cycleFootstepBoost() },
                     onToggleRgbEdge = { markUserActivity(); hapticTap(); val n = !uiState.value.rgbEdgeGlow; PrefsStore.setRgbEdgeGlowEnabled(this, n); uiState.update { it.copy(rgbEdgeGlow = n, mika3DPose = Mika3DPose.POINT_LEFT, activeWireTarget = "LEFT") }; syncOverlayNow() },
                     onToggleLiveGraph = { markUserActivity(); hapticTap(); val n = !uiState.value.liveGraphEnabled; PrefsStore.setLiveGraphEnabled(this, n); uiState.update { it.copy(liveGraphEnabled = n, mika3DPose = Mika3DPose.POINT_LEFT, activeWireTarget = "LEFT") }; syncOverlayNow() },
+                    onToggleAuxLine = {
+                        markUserActivity(); hapticTap()
+                        val nextCfg = uiState.value.energyCube.copy(auxiliaryLineEnabled = !uiState.value.auxLineEnabled)
+                        PrefsStore.saveEnergyCube(this, nextCfg)
+                        uiState.update { it.copy(auxLineEnabled = nextCfg.auxiliaryLineEnabled, energyCube = nextCfg) }
+                        syncOverlayNow()
+                    },
+                    onToggleCounter = {
+                        markUserActivity(); hapticTap()
+                        val nextCfg = uiState.value.energyCube.copy(counterOverlayEnabled = !uiState.value.counterOverlayEnabled)
+                        PrefsStore.saveEnergyCube(this, nextCfg)
+                        uiState.update { it.copy(counterOverlayEnabled = nextCfg.counterOverlayEnabled, energyCube = nextCfg) }
+                        syncOverlayNow()
+                    },
+                    onToggleCrosshairHide = {
+                        markUserActivity(); hapticTap()
+                        val nextCfg = uiState.value.energyCube.copy(crosshairQuickHide = !uiState.value.crosshairQuickHide)
+                        PrefsStore.saveEnergyCube(this, nextCfg)
+                        uiState.update { it.copy(crosshairQuickHide = nextCfg.crosshairQuickHide, energyCube = nextCfg) }
+                        syncOverlayNow()
+                    },
                     onRequestVision = { markUserActivity(); hapticTap(); uiState.update { it.copy(mika3DPose = Mika3DPose.POINT_RIGHT, activeWireTarget = "RIGHT") }; toggleScreenVision() },
                     onPlayQuickSong = { markUserActivity(); hapticTap(); showChatDrawer.value = true; askMika("Mika koi trending song play karo") },
                     onTapMika = { markUserActivity(); hapticTap(); onMikaTapped() },
@@ -372,7 +399,57 @@ class MainActivity : ComponentActivity() {
                     onClearMemories = { uiState.update { it.copy(memories = MikaMemoryStore.clearAll(this)) } },
                     onSaveGameProfile = { prof -> PrefsStore.saveGameProfile(this, prof); uiState.update { it.copy(selectedGameProfile = prof) }; Toast.makeText(this, "Pro Profile saved!", Toast.LENGTH_SHORT).show() },
                     onPickCover = { coverPickerLauncher.launch("image/*") },
-                    onClearCover = { val pkg = uiState.value.selectedGamePkg; PrefsStore.clearGameCover(this, pkg); uiState.update { it.copy(selectedGameProfile = PrefsStore.getGameProfile(this, pkg)) } }
+                    onClearCover = { val pkg = uiState.value.selectedGamePkg; PrefsStore.clearGameCover(this, pkg); uiState.update { it.copy(selectedGameProfile = PrefsStore.getGameProfile(this, pkg)) } },
+                    onUpdateEnergyCube = { cfg ->
+                        val clamped = cfg.clamped()
+                        PrefsStore.saveEnergyCube(this, clamped)
+                        uiState.update {
+                            it.copy(
+                                energyCube = clamped,
+                                auxLineEnabled = clamped.auxiliaryLineEnabled,
+                                counterOverlayEnabled = clamped.counterOverlayEnabled,
+                                crosshairQuickHide = clamped.crosshairQuickHide
+                            )
+                        }
+                        syncOverlayNow()
+                    },
+                    onApplyTriggerProfile = { tp ->
+                        PrefsStore.setActiveTriggerProfileId(this, tp.id)
+                        PrefsStore.setMode(this, tp.mode)
+                        PrefsStore.setFootstepLevel(this, tp.footstepLevel)
+                        val pkg = uiState.value.selectedGamePkg
+                        val note = if (pkg.isNotBlank()) PrefsStore.appendFiberNote(this, pkg, "${tp.name}: ${tp.macroNote}") else uiState.value.selectedGameFiberNotes
+                        uiState.update {
+                            it.copy(
+                                activeTriggerProfileId = tp.id,
+                                mode = tp.mode,
+                                crosshairStyle = tp.crosshair,
+                                footstepBoostLevel = tp.footstepLevel,
+                                selectedGameFiberNotes = note,
+                                mikaStatusLine = "Scenario ${tp.name} applied (${tp.mode.title})!"
+                            )
+                        }
+                        syncOverlayNow()
+                        Toast.makeText(this, "Profile applied: ${tp.name}", Toast.LENGTH_SHORT).show()
+                    },
+                    onSaveFiberNote = { txt ->
+                        val pkg = uiState.value.selectedGamePkg
+                        PrefsStore.saveFiberNotes(this, pkg, txt)
+                        uiState.update { it.copy(selectedGameFiberNotes = txt.take(240)) }
+                        Toast.makeText(this, "Fiber note saved!", Toast.LENGTH_SHORT).show()
+                    },
+                    onPasteFiberClipboard = {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim()
+                        val pkg = uiState.value.selectedGamePkg
+                        if (clip.isBlank()) {
+                            Toast.makeText(this, "Clipboard empty!", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val merged = PrefsStore.appendFiberNote(this, pkg, clip)
+                            uiState.update { it.copy(selectedGameFiberNotes = merged) }
+                            Toast.makeText(this, "Captured via Fiber Catcher!", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
                 if (showUniverseModal.value) {
                     val accentColor = if (state.accentPalette == AccentPalette.AUTO) Color(state.mode.accentHex) else Color(state.accentPalette.primaryHex)
@@ -488,12 +565,29 @@ class MainActivity : ComponentActivity() {
             val list = withContext(Dispatchers.IO) { GameScanner.scanGames(this@MainActivity) }
             val cur = uiState.value.selectedGamePkg
             val next = if (list.any { it.packageName == cur }) cur else list.firstOrNull()?.packageName.orEmpty()
-            uiState.update { it.copy(games = list, selectedGamePkg = next, selectedGameProfile = PrefsStore.getGameProfile(this@MainActivity, next)) }
+            uiState.update {
+                it.copy(
+                    games = list,
+                    selectedGamePkg = next,
+                    selectedGameProfile = PrefsStore.getGameProfile(this@MainActivity, next),
+                    selectedGamePlaytimeMin = PrefsStore.getGamePlaytimeMinutes(this@MainActivity, next),
+                    selectedGameFiberNotes = PrefsStore.getFiberNotes(this@MainActivity, next)
+                )
+            }
         }
     }
 
     private fun selectGame(pkg: String) {
-        uiState.update { it.copy(selectedGamePkg = pkg, selectedGameProfile = PrefsStore.getGameProfile(this, pkg), mika3DPose = Mika3DPose.POINT_RIGHT, activeWireTarget = "RIGHT") }
+        uiState.update {
+            it.copy(
+                selectedGamePkg = pkg,
+                selectedGameProfile = PrefsStore.getGameProfile(this, pkg),
+                selectedGamePlaytimeMin = PrefsStore.getGamePlaytimeMinutes(this, pkg),
+                selectedGameFiberNotes = PrefsStore.getFiberNotes(this, pkg),
+                mika3DPose = Mika3DPose.POINT_RIGHT,
+                activeWireTarget = "RIGHT"
+            )
+        }
     }
 
     private fun loadAllAppsAndOpenDrawer() {

@@ -105,8 +105,8 @@ object PrefsStore {
     fun setMode(ctx: Context, mode: PerformanceMode) = prefs(ctx).edit().putString(KEY_MODE, mode.id).apply()
 
     fun getThemeStyle(ctx: Context): UiThemeStyle {
-        val id = prefs(ctx).getString(KEY_THEME_STYLE, UiThemeStyle.PCB_GLOSSY.id)
-        return UiThemeStyle.entries.firstOrNull { it.id == id } ?: UiThemeStyle.PCB_GLOSSY
+        val id = prefs(ctx).getString(KEY_THEME_STYLE, UiThemeStyle.MECHA_OVERDRIVE.id)
+        return UiThemeStyle.entries.firstOrNull { it.id == id } ?: UiThemeStyle.MECHA_OVERDRIVE
     }
     fun setThemeStyle(ctx: Context, style: UiThemeStyle) = prefs(ctx).edit().putString(KEY_THEME_STYLE, style.id).apply()
 
@@ -254,4 +254,97 @@ object PrefsStore {
         if (prof.coverImagePath.isNotBlank()) runCatching { File(prof.coverImagePath).delete() }
         saveGameProfile(ctx, prof.copy(coverImagePath = ""))
     }
+
+    // === REDMAGIC ENERGY CUBE 4.0 & OVERLAY PLUGIN PERSISTENCE ===
+    fun getEnergyCube(ctx: Context): EnergyCubeConfig {
+        val p = prefs(ctx)
+        val samplingId = p.getString("ec_sampling", TouchSamplingMode.HIGH.id)
+        val edgeId = p.getString("ec_edge", EdgeProtectionLevel.MEDIUM.id)
+        val gpuId = p.getString("ec_gpu", GpuPreset.STANDARD.id)
+        return EnergyCubeConfig(
+            touchSampling = TouchSamplingMode.entries.firstOrNull { it.id == samplingId } ?: TouchSamplingMode.HIGH,
+            touchSensitivity = p.getInt("ec_sens", 0),
+            touchSmoothness = p.getInt("ec_smooth", 0),
+            touchStabilization = p.getInt("ec_stab", 0),
+            edgeProtection = EdgeProtectionLevel.entries.firstOrNull { it.id == edgeId } ?: EdgeProtectionLevel.MEDIUM,
+            gpuPreset = GpuPreset.entries.firstOrNull { it.id == gpuId } ?: GpuPreset.STANDARD,
+            msaaLevel = p.getInt("ec_msaa", 2),
+            afLevel = p.getInt("ec_af", 4),
+            autoVrs = p.getBoolean("ec_vrs", true),
+            targetRefreshHz = p.getInt("ec_hz", 90),
+            chargeBypassAlert = p.getBoolean("ec_bypass_alert", true),
+            chargeLimitPct = p.getInt("ec_charge_limit", 80),
+            wellbeingBreakReminder = p.getBoolean("ec_break_rem", true),
+            wifiLowLatencyHint = p.getBoolean("ec_wifi_ll", true),
+            netChangeGuard = p.getBoolean("ec_net_guard", true),
+            antiMistouchSecondaryExit = p.getBoolean("ec_am_exit", true),
+            antiMistouchNoStatusBar = p.getBoolean("ec_am_bar", true),
+            antiMistouchNoThreeFinger = p.getBoolean("ec_am_3f", false),
+            infoPillEnabled = p.getBoolean("ec_info_pill", true),
+            auxiliaryLineEnabled = p.getBoolean("ec_aux_line", false),
+            counterOverlayEnabled = p.getBoolean("ec_counter", false),
+            crosshairQuickHide = p.getBoolean("ec_ch_hide", false),
+            enhancedColorMode = p.getBoolean("ec_enh_color", false)
+        ).clamped()
+    }
+
+    fun saveEnergyCube(ctx: Context, cfg: EnergyCubeConfig) {
+        val c = cfg.clamped()
+        prefs(ctx).edit()
+            .putString("ec_sampling", c.touchSampling.id)
+            .putInt("ec_sens", c.touchSensitivity)
+            .putInt("ec_smooth", c.touchSmoothness)
+            .putInt("ec_stab", c.touchStabilization)
+            .putString("ec_edge", c.edgeProtection.id)
+            .putString("ec_gpu", c.gpuPreset.id)
+            .putInt("ec_msaa", c.msaaLevel)
+            .putInt("ec_af", c.afLevel)
+            .putBoolean("ec_vrs", c.autoVrs)
+            .putInt("ec_hz", c.targetRefreshHz)
+            .putBoolean("ec_bypass_alert", c.chargeBypassAlert)
+            .putInt("ec_charge_limit", c.chargeLimitPct)
+            .putBoolean("ec_break_rem", c.wellbeingBreakReminder)
+            .putBoolean("ec_wifi_ll", c.wifiLowLatencyHint)
+            .putBoolean("ec_net_guard", c.netChangeGuard)
+            .putBoolean("ec_am_exit", c.antiMistouchSecondaryExit)
+            .putBoolean("ec_am_bar", c.antiMistouchNoStatusBar)
+            .putBoolean("ec_am_3f", c.antiMistouchNoThreeFinger)
+            .putBoolean("ec_info_pill", c.infoPillEnabled)
+            .putBoolean("ec_aux_line", c.auxiliaryLineEnabled)
+            .putBoolean("ec_counter", c.counterOverlayEnabled)
+            .putBoolean("ec_ch_hide", c.crosshairQuickHide)
+            .putBoolean("ec_enh_color", c.enhancedColorMode)
+            .apply()
+    }
+
+    fun getActiveTriggerProfileId(ctx: Context): String =
+        prefs(ctx).getString("ec_trigger_prof", "tp_bgmi") ?: "tp_bgmi"
+
+    fun setActiveTriggerProfileId(ctx: Context, id: String) =
+        prefs(ctx).edit().putString("ec_trigger_prof", id).apply()
+
+    fun getGamePlaytimeMinutes(ctx: Context, pkg: String): Int =
+        if (pkg.isBlank()) 0 else prefs(ctx).getInt("gp_playtime_$pkg", 0).coerceAtLeast(0)
+
+    fun addGamePlaytimeMinutes(ctx: Context, pkg: String, addMin: Int) {
+        if (pkg.isBlank() || addMin <= 0) return
+        val next = getGamePlaytimeMinutes(ctx, pkg) + addMin
+        prefs(ctx).edit().putInt("gp_playtime_$pkg", next).apply()
+    }
+
+    fun getFiberNotes(ctx: Context, pkg: String): String =
+        if (pkg.isBlank()) "" else prefs(ctx).getString("gp_fiber_$pkg", "").orEmpty()
+
+    fun appendFiberNote(ctx: Context, pkg: String, incoming: String): String {
+        if (pkg.isBlank()) return ""
+        val merged = GameSpaceHelpers.mergeFiberNote(getFiberNotes(ctx, pkg), incoming)
+        prefs(ctx).edit().putString("gp_fiber_$pkg", merged).apply()
+        return merged
+    }
+
+    fun saveFiberNotes(ctx: Context, pkg: String, notes: String) {
+        if (pkg.isBlank()) return
+        prefs(ctx).edit().putString("gp_fiber_$pkg", notes.take(240)).apply()
+    }
 }
+
