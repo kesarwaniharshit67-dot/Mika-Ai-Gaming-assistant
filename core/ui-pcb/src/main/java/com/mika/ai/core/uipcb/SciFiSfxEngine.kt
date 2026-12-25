@@ -23,7 +23,11 @@ enum class SciFiSfx(val label: String, val startHz: Double, val endHz: Double, v
     MODE_SHIFT("Reactor Mode-Shift Hum", 240.0, 520.0, 160),
     HOLOGRAM_PING("Hologram Tap Ping", 1100.0, 1650.0, 85),
     CHARGE_CHIME("Energy Pod Charge Chime", 520.0, 1040.0, 240),
-    ALERT_BEEP("Alert Warning Beep", 880.0, 660.0, 140)
+    ALERT_BEEP("Alert Warning Beep", 880.0, 660.0, 140),
+    MIKA_CHIME("Mika Anime Crystal Chime", 780.0, 1560.0, 190),
+    HEAD_PAT("Mika Head-Pat Sparkle", 660.0, 1320.0, 150),
+    SPIN_BOUNCE("360 Spin Whoosh", 220.0, 980.0, 210),
+    FOOTSTEP_SONAR("Footstep Sonar Ping", 1800.0, 2200.0, 95)
 }
 
 enum class HapticPattern {

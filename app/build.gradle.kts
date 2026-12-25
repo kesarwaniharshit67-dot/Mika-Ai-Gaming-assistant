@@ -12,8 +12,8 @@ android {
         applicationId = "com.mika.ai.os"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-ultimate"
+        versionCode = 4
+        versionName = "3.1.0-vroid-cockpit-voice"
         vectorDrawables.useSupportLibrary = true
     }
 

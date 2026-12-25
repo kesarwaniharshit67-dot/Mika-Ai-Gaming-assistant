@@ -99,7 +99,19 @@ import com.mika.ai.core.character.FilamentMika3DView
 import com.mika.ai.core.character.FilamentModelStore
 import com.mika.ai.core.uipcb.MechaIconType
 import com.mika.ai.core.uipcb.MechaVectorIcon
+import com.mika.ai.core.uipcb.SciFiSfx
+import com.mika.ai.core.uipcb.SciFiSfxEngine
 import java.io.File
+
+object MikaLiveBridge {
+    val speakingLive = mutableStateOf(false)
+    val emotionId = mutableStateOf("JOY")
+    val moodLabel = mutableStateOf("Happy & Ready")
+    val headPatSignal = mutableIntStateOf(0)
+    val spinBounceSignal = mutableIntStateOf(0)
+    val bondLevel = mutableIntStateOf(3)
+    var voiceTrigger: ((String, String?) -> Unit)? = null
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -195,7 +207,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        mikaVoice = MikaVoice(this)
+        mikaVoice = MikaVoice(this) { speaking -> runOnUiThread { MikaLiveBridge.speakingLive.value = speaking } }
+        MikaLiveBridge.voiceTrigger = { text, clip -> runOnUiThread { speakIfEnabled(text, clip) } }
 
         activeFilamentOutfitId.value = FilamentModelStore.getActiveOutfitId(this)
         val hw = DeviceAutoOptimizer.detectAndOptimize(this)
@@ -423,8 +436,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun speakIfEnabled(text: String) {
-        if (PrefsStore.isVoiceEnabled(this)) mikaVoice?.speak(text)
+    private fun speakIfEnabled(text: String, explicitClip: String? = null) {
+        if (PrefsStore.isVoiceEnabled(this)) mikaVoice?.speak(text, explicitClip)
     }
 
     private fun openFeatureHelp(featureId: String) {
@@ -502,10 +515,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onMikaTapped() {
-        val q = MikaAiBrain.nextPlayfulQuip(this)
-        val nextPose = listOf(Mika3DPose.WAVE, Mika3DPose.DANCE, Mika3DPose.CHEER).random()
-        uiState.update { it.copy(mika3DPose = nextPose, mikaStatusLine = q) }
-        speakIfEnabled(q)
+        MikaLiveBridge.headPatSignal.intValue += 1
+        MikaLiveBridge.bondLevel.intValue += 1
+        MikaLiveBridge.emotionId.value = "FUN"
+        SciFiSfxEngine.play(this, SciFiSfx.HEAD_PAT)
+        val msg = "Ehehe~ Commander! Head pat bahut accha laga! Bond Lv.${MikaLiveBridge.bondLevel.intValue} ho gaya!"
+        uiState.update { it.copy(mika3DPose = Mika3DPose.WAVE, mikaStatusLine = msg) }
+        speakIfEnabled(msg, "headpat")
     }
 
     private fun executeLocalSideEffects(act: MikaActionResult) {
@@ -788,6 +804,7 @@ private fun MikaAiHomeRoot(
     onClearCover: () -> Unit
 ) {
     val ctx = LocalContext.current
+    var showSfxLab by remember { mutableStateOf(false) }
     val accent = Color(state.resolvedAccentHex())
     val glow = Color(state.resolvedGlowHex())
     val selectedGame = state.games.firstOrNull { it.packageName == state.selectedGamePkg } ?: state.games.firstOrNull()
@@ -827,8 +844,8 @@ private fun MikaAiHomeRoot(
                     )
                     Spacer(Modifier.width(7.dp))
                     Column {
-                        Text("${state.aiName.uppercase()} AI v1.0", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text("${state.hardwareProfile.tierLabel} • ${state.mikaModelLabel}", color = accent, fontSize = 7.8.sp, fontWeight = FontWeight.Bold)
+                        Text("${state.aiName.uppercase()} AI v3.1 • VROID 3D", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("57 MORPHS • 83 PHYSICS • NEURAL VOICE • ${state.hardwareProfile.tierLabel}", color = Color(0xFF00F0FF), fontSize = 7.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -840,6 +857,35 @@ private fun MikaAiHomeRoot(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFEC4899).copy(alpha = 0.45f), Color(0xFF06B6D4).copy(alpha = 0.45f))))
+                            .border(1.dp, Color(0xFF00F0FF), RoundedCornerShape(50))
+                            .clickable {
+                                MikaLiveBridge.emotionId.value = "JOY"
+                                MikaLiveBridge.moodLabel.value = "Greeting You"
+                                SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
+                                onSetPose(Mika3DPose.WAVE)
+                                MikaLiveBridge.voiceTrigger?.invoke("Hi Commander! Main Mika hoon, ab full 3D neural voice ke saath ready hoon!", "greet")
+                            }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text(if (MikaLiveBridge.speakingLive.value) "SPEAKING..." else "VOICE HI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (showSfxLab) Color(0xFF06B6D4).copy(alpha = 0.45f) else Color(0xFF0EA5E9).copy(alpha = 0.22f))
+                            .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(50))
+                            .clickable {
+                                SciFiSfxEngine.play(ctx, SciFiSfx.HUD_CLICK)
+                                showSfxLab = !showSfxLab
+                            }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text("SFX LAB", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    }
                     Box(
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF7C3AED).copy(alpha = 0.35f)).border(1.dp, Color(0xFFC084FC), RoundedCornerShape(50)).clickable(onClick = onOpenUniverse).padding(horizontal = 9.dp, vertical = 5.dp)
                     ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MechaVectorIcon(MechaIconType.UNIVERSE_ORB, Color(0xFFC084FC), 11.dp); Text("UNIVERSE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black) } }
@@ -871,6 +917,88 @@ private fun MikaAiHomeRoot(
                         modifier = Modifier.fillMaxSize().padding(7.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
+                        Text("MIKA v3.1 • 57 MORPHS", color = Color(0xFF00F0FF), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("CUTE" to "JOY", "SMILE" to "FUN", "SHOCK" to "SURPRISED").forEach { (lbl, emo) ->
+                                val active = MikaLiveBridge.emotionId.value == emo
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(if (active) Color(0x4400F0FF) else Color(0x660B1528))
+                                        .border(1.dp, if (active) Color(0xFF00F0FF) else accent.copy(alpha = 0.35f), RoundedCornerShape(7.dp))
+                                        .clickable {
+                                            MikaLiveBridge.emotionId.value = emo
+                                            MikaLiveBridge.moodLabel.value = lbl
+                                            SciFiSfxEngine.play(ctx, SciFiSfx.HUD_CLICK)
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(lbl, color = if (active) Color(0xFF00F0FF) else Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("SHY" to "SORROW", "POUT" to "ANGRY", "CALM" to "NEUTRAL").forEach { (lbl, emo) ->
+                                val active = MikaLiveBridge.emotionId.value == emo
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(if (active) Color(0x44EC4899) else Color(0x660B1528))
+                                        .border(1.dp, if (active) Color(0xFFEC4899) else accent.copy(alpha = 0.35f), RoundedCornerShape(7.dp))
+                                        .clickable {
+                                            MikaLiveBridge.emotionId.value = emo
+                                            MikaLiveBridge.moodLabel.value = lbl
+                                            SciFiSfxEngine.play(ctx, SciFiSfx.HUD_CLICK)
+                                        }
+                                        .padding(vertical = 5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(lbl, color = if (active) Color(0xFFF472B6) else Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0x44EC4899))
+                                    .border(1.dp, Color(0xFFF472B6), RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        MikaLiveBridge.moodLabel.value = "Loved (Head Pat)"
+                                        SciFiSfxEngine.play(ctx, SciFiSfx.HEAD_PAT)
+                                        onTapMika()
+                                    }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("HEAD PAT", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0x4406B6D4))
+                                    .border(1.dp, Color(0xFF22D3EE), RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        MikaLiveBridge.spinBounceSignal.intValue += 1
+                                        MikaLiveBridge.emotionId.value = "SURPRISED"
+                                        MikaLiveBridge.moodLabel.value = "Spinning!"
+                                        SciFiSfxEngine.play(ctx, SciFiSfx.SPIN_BOUNCE)
+                                        onSetPose(Mika3DPose.DANCE)
+                                        MikaLiveBridge.voiceTrigger?.invoke("Whoa~ 360 degree spin! Mere hair physics dekho!", "dance")
+                                    }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("SPIN BOUNCE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        Text("BOND Lv.${MikaLiveBridge.bondLevel.intValue} • ${MikaLiveBridge.moodLabel.value}", color = Color(0xFFF472B6), fontSize = 7.8.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(2.dp))
                         Text("PRO MODULES", color = accent, fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         PcbFeatureRowChip("NET GUARD", if (state.netGuardActive) "ACTIVE" else "SAFE OFF", state.netGuardActive, accent, state.themeStyle, onToggleNetGuard) { onPointFeature("LEFT", "net_guard") }
                         PcbFeatureRowChip("GAMING DND", if (state.dndActive) "SILENT" else "OFF", state.dndActive, accent, state.themeStyle, onToggleDnd) { onPointFeature("LEFT", "dnd") }
@@ -900,6 +1028,10 @@ private fun MikaAiHomeRoot(
                                 FilamentMika3DView(
                                     outfitId = activeOutfitId,
                                     poseId = state.mika3DPose.id,
+                                    emotionId = MikaLiveBridge.emotionId.value,
+                                    isSpeaking = MikaLiveBridge.speakingLive.value,
+                                    headPatSignal = MikaLiveBridge.headPatSignal.intValue,
+                                    spinBounceSignal = MikaLiveBridge.spinBounceSignal.intValue,
                                     modelVersion = filamentModelVersion,
                                     onTapModel = onTapMika,
                                     modifier = Modifier.fillMaxSize()
@@ -963,6 +1095,66 @@ private fun MikaAiHomeRoot(
                                         .padding(horizontal = 7.dp, vertical = 3.dp)
                                 ) {
                                     Text("CUSTOM", color = Color.White, fontSize = 7.8.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        // v3.0 1-Tap Neural Voice, Head-Pat, Spin-Bounce & Facial Expression Bar
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                Triple("VOICE HI", "JOY", "greet"),
+                                Triple("HEAD PAT", "FUN", "headpat"),
+                                Triple("SPIN", "SURPRISED", "dance"),
+                                Triple("SHY", "SORROW", "shy"),
+                                Triple("READY", "ANGRY", "combat")
+                            ).forEach { (label, emo, clip) ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(if (MikaLiveBridge.emotionId.value == emo) Color(0x5500F0FF) else Color(0x99081226))
+                                        .border(1.dp, if (MikaLiveBridge.emotionId.value == emo) Color(0xFF00F0FF) else accent.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+                                        .clickable {
+                                            MikaLiveBridge.emotionId.value = emo
+                                            when (label) {
+                                                "HEAD PAT" -> {
+                                                    MikaLiveBridge.headPatSignal.intValue += 1
+                                                    MikaLiveBridge.bondLevel.intValue += 1
+                                                    SciFiSfxEngine.play(ctx, SciFiSfx.HEAD_PAT)
+                                                    onTapMika()
+                                                }
+                                                "SPIN" -> {
+                                                    MikaLiveBridge.spinBounceSignal.intValue += 1
+                                                    MikaLiveBridge.moodLabel.value = "Spin Bounce"
+                                                    SciFiSfxEngine.play(ctx, SciFiSfx.SPIN_BOUNCE)
+                                                    onSetPose(Mika3DPose.DANCE)
+                                                    MikaLiveBridge.voiceTrigger?.invoke("Whoa! 360 spin bounce!", clip)
+                                                }
+                                                "SHY" -> {
+                                                    MikaLiveBridge.moodLabel.value = "Shy Blush"
+                                                    SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
+                                                    onSetPose(Mika3DPose.SLEEPY)
+                                                    MikaLiveBridge.voiceTrigger?.invoke("Arey itna mat dekho, sharam aati hai!", clip)
+                                                }
+                                                "READY" -> {
+                                                    MikaLiveBridge.moodLabel.value = "Combat Turbo"
+                                                    SciFiSfxEngine.play(ctx, SciFiSfx.IGNITION)
+                                                    onSetPose(Mika3DPose.CHEER)
+                                                    MikaLiveBridge.voiceTrigger?.invoke("Turbo mode locked! Chalo match jeette hain!", clip)
+                                                }
+                                                else -> {
+                                                    MikaLiveBridge.moodLabel.value = "Greeting"
+                                                    SciFiSfxEngine.play(ctx, SciFiSfx.MIKA_CHIME)
+                                                    onSetPose(Mika3DPose.WAVE)
+                                                    MikaLiveBridge.voiceTrigger?.invoke("Hi Commander! Main Mika hoon!", clip)
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Text(label, color = Color.White, fontSize = 7.6.sp, fontWeight = FontWeight.Black)
                                 }
                             }
                         }
@@ -1124,8 +1316,92 @@ private fun MikaAiHomeRoot(
         }
 
         // === CRISP DIM SCRIM BEHIND OPEN DRAWERS ===
-        AnimatedVisibility(visible = showChat || showStudio || showAddGame, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxSize().background(Color(0xC802050E)).clickable { onCloseChat(); onCloseStudio(); onCloseAddGame() })
+        AnimatedVisibility(visible = showChat || showStudio || showAddGame || showSfxLab, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().background(Color(0xC802050E)).clickable { showSfxLab = false; onCloseChat(); onCloseStudio(); onCloseAddGame() })
+        }
+
+        // === MIKA v3.1 NEURAL VOICE + REDMAGIC SFX LAB DRAWER ===
+        AnimatedVisibility(
+            visible = showSfxLab,
+            enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+            exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.56f).statusBarsPadding().navigationBarsPadding().padding(8.dp)
+        ) {
+            PcbGlassPanel(
+                modifier = Modifier.fillMaxSize(),
+                themeStyle = state.themeStyle,
+                accentColor = Color(0xFF00F0FF),
+                glassOpacity = 0.92f,
+                radiusDp = 18.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("MIKA v3.1 NEURAL VOICE & SFX LAB", color = Color(0xFF00F0FF), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            Text("6 Studio Hinglish Clips + RedMagic Cyber SFX", color = Color.White.copy(alpha = 0.72f), fontSize = 8.5.sp)
+                        }
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x33FF3B5C)).border(1.dp, Color(0xFFFF3B5C), RoundedCornerShape(8.dp)).clickable { showSfxLab = false }.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) { Text("CLOSE", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Black) }
+                    }
+
+                    Text("NEURAL ANIME VOICE CLIPS (LIVE 3D LIP-SYNC)", color = Color(0xFFF472B6), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    listOf(
+                        Triple("GREET HI", "JOY", "greet"),
+                        Triple("HEAD PAT", "FUN", "headpat"),
+                        Triple("360 DANCE", "SURPRISED", "dance"),
+                        Triple("SHY BLUSH", "SORROW", "shy"),
+                        Triple("COMBAT TURBO", "ANGRY", "combat"),
+                        Triple("AI BRAIN", "NEUTRAL", "brain")
+                    ).chunked(2).forEach { pair ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pair.forEach { (label, emo, clip) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(Color(0x33EC4899))
+                                        .border(1.dp, Color(0xFFF472B6), RoundedCornerShape(9.dp))
+                                        .clickable {
+                                            MikaLiveBridge.emotionId.value = emo
+                                            MikaLiveBridge.moodLabel.value = label
+                                            if (clip == "headpat") MikaLiveBridge.headPatSignal.intValue += 1
+                                            if (clip == "dance") MikaLiveBridge.spinBounceSignal.intValue += 1
+                                            MikaLiveBridge.voiceTrigger?.invoke("Mika voice $label", clip)
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
+                    }
+
+                    Text("REDMAGIC / MORA SYNTH SFX", color = Color(0xFF38BDF8), fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    SciFiSfx.entries.chunked(3).forEach { rowItems ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            rowItems.forEach { sfx ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0x330EA5E9))
+                                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                                        .clickable { SciFiSfxEngine.play(ctx, sfx) }
+                                        .padding(vertical = 7.dp, horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(sfx.name.replace("_", " "), color = Color.White, fontSize = 7.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // === ASK MIKA LIVE CHAT DRAWER ===

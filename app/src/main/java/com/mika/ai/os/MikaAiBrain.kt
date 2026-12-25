@@ -5,10 +5,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,13 +33,24 @@ data class MikaActionResult(
     val songQuery: String? = null
 )
 
-class MikaVoice(context: Context) {
+/**
+ * MIKA AI v3.0 Studio Neural Anime Girl Voice Engine:
+ * - Plays 6 real studio-synthesized Hinglish anime girl MP3 clips from assets/voices/
+ *   (greet, headpat, dance, shy, combat, brain) via native MediaPlayer.
+ * - Exposes live isSpeaking callback so FilamentMika3DView drives real-time A-I-U-E-O lip-sync!
+ * - Falls back seamlessly to hi-IN / en-IN Android TextToSpeech for custom AI chat responses.
+ */
+class MikaVoice(context: Context, private val onSpeakingChanged: ((Boolean) -> Unit)? = null) {
+    private val appCtx = context.applicationContext
     private var tts: TextToSpeech? = null
+    private var mediaPlayer: MediaPlayer? = null
     @Volatile private var ready = false
     @Volatile private var pendingText: String? = null
+    @Volatile var isSpeakingLive: Boolean = false
+        private set
 
     init {
-        tts = TextToSpeech(context.applicationContext) { status ->
+        tts = TextToSpeech(appCtx) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 val engine = tts ?: return@TextToSpeech
                 runCatching {
@@ -48,19 +61,30 @@ class MikaVoice(context: Context) {
                             .build()
                     )
                 }
-                val r1 = engine.setLanguage(Locale("en", "IN"))
+                val r1 = engine.setLanguage(Locale("hi", "IN"))
                 if (r1 == TextToSpeech.LANG_MISSING_DATA || r1 == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    val r2 = engine.setLanguage(Locale.US)
+                    val r2 = engine.setLanguage(Locale("en", "IN"))
                     if (r2 == TextToSpeech.LANG_MISSING_DATA || r2 == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        engine.setLanguage(Locale.getDefault())
+                        engine.setLanguage(Locale.US)
                     }
                 }
-                engine.setPitch(PrefsStore.getVoicePitch(context))
-                engine.setSpeechRate(PrefsStore.getVoiceSpeed(context))
+                engine.setPitch(PrefsStore.getVoicePitch(appCtx))
+                engine.setSpeechRate(PrefsStore.getVoiceSpeed(appCtx))
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) { setSpeaking(true) }
+                    override fun onDone(utteranceId: String?) { setSpeaking(false) }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { setSpeaking(false) }
+                })
                 ready = true
                 pendingText?.let { q -> pendingText = null; speak(q) }
             }
         }
+    }
+
+    private fun setSpeaking(active: Boolean) {
+        isSpeakingLive = active
+        onSpeakingChanged?.invoke(active)
     }
 
     fun updateTuning(pitch: Float, speed: Float) {
@@ -70,17 +94,76 @@ class MikaVoice(context: Context) {
         }
     }
 
-    fun speak(text: String) {
+    fun playNeuralClip(clipKey: String): Boolean {
+        val safeKey = when (clipKey.lowercase()) {
+            "greet", "headpat", "dance", "shy", "combat", "brain" -> clipKey.lowercase()
+            else -> "greet"
+        }
+        return runCatching {
+            runCatching { tts?.stop() }
+            runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
+            mediaPlayer = null
+            val afd = appCtx.assets.openFd("voices/$safeKey.mp3")
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                afd.close()
+                setOnCompletionListener {
+                    setSpeaking(false)
+                    runCatching { it.release() }
+                    if (mediaPlayer === it) mediaPlayer = null
+                }
+                setOnErrorListener { player, _, _ ->
+                    setSpeaking(false)
+                    runCatching { player.release() }
+                    if (mediaPlayer === player) mediaPlayer = null
+                    true
+                }
+                prepare()
+                start()
+            }
+            mediaPlayer = mp
+            setSpeaking(true)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun matchClipForText(text: String): String? {
+        val low = text.lowercase()
+        return when {
+            low.contains("head pat") || low.contains("ehehe") || low.contains("bond lv") -> "headpat"
+            low.contains("dance") || low.contains("spin") || low.contains("woohoo") -> "dance"
+            low.contains("sharam") || low.contains("ghoor") -> "shy"
+            low.contains("overdrive") || low.contains("chicken dinner") || low.contains("footstep") -> "combat"
+            low.contains("brain") || low.contains("yaad rakh") -> "brain"
+            low.contains("main mika") || low.contains("hey commander") -> "greet"
+            else -> null
+        }
+    }
+
+    fun speak(text: String, explicitClip: String? = null) {
+        if (explicitClip != null && playNeuralClip(explicitClip)) return
+        val autoClip = matchClipForText(text)
+        if (autoClip != null && playNeuralClip(autoClip)) return
         if (text.isBlank()) return
         val clean = text.filter { it.isLetterOrDigit() || it.isWhitespace() || it in ".,!?-:'%°" }.trim()
         if (clean.isBlank()) return
         if (!ready) { pendingText = clean; return }
+        runCatching { mediaPlayer?.stop(); mediaPlayer?.release(); mediaPlayer = null }
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) }
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "mika_callout")
     }
 
     fun shutdown() {
+        runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
+        mediaPlayer = null
         runCatching { tts?.stop(); tts?.shutdown() }
+        setSpeaking(false)
         ready = false
     }
 }
